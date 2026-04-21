@@ -1,0 +1,64 @@
+{% extends "admin/_layout.html" %}
+{% from "_shared/_macros.html" import date_range %}
+
+{% block page_title %}用户管理{% endblock %}
+
+{% block content %}
+<div class="space-y-4">
+    {# 工具条：HTMX 搜索（局部刷新 #users-table-wrapper）+ 新建按钮（整页跳转） #}
+    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center justify-between gap-4 flex-wrap">
+        <form hx-get="/admin/users"
+              hx-target="#users-table-wrapper"
+              hx-swap="outerHTML"
+              hx-push-url="true"
+              class="flex items-center gap-2 flex-wrap">
+            <input type="text" name="keyword" value="{{ keyword }}"
+                placeholder="用户名 / 姓名 / 邮箱 / 手机"
+                class="rounded-lg border border-slate-300 px-3 py-2 text-sm w-72
+                       focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500">
+            <select name="status_filter"
+                class="rounded-lg border border-slate-300 px-3 py-2 text-sm
+                       focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <option value="">全部状态</option>
+                <option value="1" {% if status_filter == UserStatus.ACTIVE %}selected{% endif %}>启用</option>
+                <option value="0" {% if status_filter == UserStatus.DISABLED %}selected{% endif %}>禁用</option>
+                <option value="2" {% if status_filter == UserStatus.LOCKED %}selected{% endif %}>锁定</option>
+            </select>
+            <select name="dept_id_filter"
+                class="rounded-lg border border-slate-300 px-3 py-2 text-sm max-w-[180px]
+                       focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <option value="">全部部门</option>
+                {% for d in dept_options %}
+                <option value="{{ d.id }}" {% if dept_id_filter == d.id %}selected{% endif %}>{{ d.name }}</option>
+                {% endfor %}
+            </select>
+            {{ date_range("created_from", "created_to", created_from, created_to, "创建于") }}
+            <button type="submit"
+                class="rounded-lg bg-slate-900 text-white px-4 py-2 text-sm font-medium hover:bg-slate-700">
+                搜索
+            </button>
+            {% if keyword or status_filter is not none or dept_id_filter %}
+            <a hx-get="/admin/users"
+               hx-target="#users-table-wrapper" hx-swap="outerHTML"
+               hx-push-url="true"
+               class="rounded-lg border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50 cursor-pointer">
+                重置
+            </a>
+            {% endif %}
+        </form>
+        <div class="flex items-center gap-2">
+            {% set export_qs %}?keyword={{ keyword }}{% if status_filter is not none %}&status_filter={{ status_filter.value }}{% endif %}{% if dept_id_filter %}&dept_id_filter={{ dept_id_filter }}{% endif %}{% endset %}
+            <a href="/admin/users/export{{ export_qs }}&fmt=csv"
+                class="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50">导出 CSV</a>
+            <a href="/admin/users/export{{ export_qs }}&fmt=xlsx"
+                class="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50">导出 Excel</a>
+            <a href="/admin/users/new"
+                class="rounded-lg bg-brand-600 text-white px-4 py-2 text-sm font-semibold hover:bg-brand-700">
+                + 新建用户
+            </a>
+        </div>
+    </div>
+
+    {% include "admin/users/_table.html" %}
+</div>
+{% endblock %}

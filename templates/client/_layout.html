@@ -1,0 +1,78 @@
+{# C 端公共布局：顶栏（带语言 / 主题切换）+ 主区 + 页脚。 #}
+{% extends "_shared/base.html" %}
+
+{% block title %}{% block page_title %}{{ t('common.home') }}{% endblock %} · {{ t('nav.title') }}{% endblock %}
+
+{% block body %}
+<div class="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-900">
+    {# 顶栏 #}
+    <header class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-10">
+        <div class="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
+            <a href="/" class="text-lg font-bold text-slate-900 dark:text-slate-100">{{ t('nav.title') }}</a>
+            <nav class="flex items-center gap-3 text-sm">
+                <a href="/" class="text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">{{ t('common.home') }}</a>
+                {% if current_member %}
+                <a href="/messages"
+                   x-data="inboxBadge()"
+                   class="relative text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+                    📬 消息
+                    <span x-show="count > 0" x-text="count > 99 ? '99+' : count"
+                          x-cloak
+                          class="absolute -top-1 -right-3 inline-flex items-center justify-center min-w-[16px] h-4 px-1 text-[10px] font-bold text-white bg-red-500 rounded-full"></span>
+                </a>
+                <a href="/me" class="text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">{{ t('common.profile') }}</a>
+                <span class="text-slate-400 dark:text-slate-600">|</span>
+                <span class="text-slate-700 dark:text-slate-200">
+                    {{ current_member.nickname or current_member.username or current_member.mobile }}
+                </span>
+                <form method="post" action="/logout" class="inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button type="submit" class="text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-300">{{ t('common.logout') }}</button>
+                </form>
+                {% else %}
+                <a href="/login" class="text-brand-600 dark:text-brand-400 hover:text-brand-800 dark:hover:text-brand-300 font-medium">{{ t('common.login') }}</a>
+                <a href="/register" class="rounded-lg bg-brand-600 text-white px-3 py-1.5 hover:bg-brand-700">{{ t('common.register') }}</a>
+                {% endif %}
+
+                <span class="text-slate-300 dark:text-slate-600">·</span>
+
+                {# 主题切换：form GET /prefs/theme?theme=light|dark&next=... #}
+                {% set next_path = request.url.path %}
+                {% if current_theme == 'dark' %}
+                <a href="/prefs/theme?theme=light&next={{ next_path }}"
+                   title="{{ t('common.theme_light') }}"
+                   class="text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">☀</a>
+                {% else %}
+                <a href="/prefs/theme?theme=dark&next={{ next_path }}"
+                   title="{{ t('common.theme_dark') }}"
+                   class="text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">☾</a>
+                {% endif %}
+
+                {# 语言切换 #}
+                {% if current_lang == 'zh' %}
+                <a href="/prefs/language?lang=en&next={{ next_path }}"
+                   class="text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">EN</a>
+                {% else %}
+                <a href="/prefs/language?lang=zh&next={{ next_path }}"
+                   class="text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">中</a>
+                {% endif %}
+            </nav>
+        </div>
+    </header>
+
+    {# 主体 #}
+    <main class="flex-1 w-full">
+        <div class="max-w-5xl mx-auto px-6 py-8">
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+
+    {# 页脚 #}
+    <footer class="bg-white dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700">
+        <div class="max-w-5xl mx-auto px-6 py-6 text-xs text-slate-500 dark:text-slate-400 text-center">
+            {{ t('footer.copyright') }}
+        </div>
+    </footer>
+</div>
+{% include "_shared/_toast.html" %}
+{% endblock %}

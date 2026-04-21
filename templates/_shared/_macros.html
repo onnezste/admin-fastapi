@@ -1,0 +1,206 @@
+{# 可复用 Jinja macro 集合：表单字段 / 分页 / 状态徽章 / 删除按钮 / CSRF 字段 等。
+
+   用法：
+       {% from "_shared/_macros.html" import pagination, status_badge, csrf_field, delete_form %}
+       {{ pagination(page, total_pages, "/admin/users", "?keyword=" ~ keyword) }}
+
+   放 _shared 是因为两个 portal 都能 include。保留到 admin/client 各用时都能直接调。
+#}
+
+
+{# --- CSRF 隐藏字段 --- #}
+{% macro csrf_field(token) %}
+<input type="hidden" name="csrf_token" value="{{ token }}">
+{% endmacro %}
+
+
+{# --- 状态徽章：绿/灰/橙三色根据 value vs active_value 比较 --- #}
+{% macro status_badge(value, labels, active_key="ACTIVE", warn_key=None) %}
+{%- set cls -%}
+  {%- if value.name == active_key -%}bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300
+  {%- elif warn_key and value.name == warn_key -%}bg-amber-50 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300
+  {%- else -%}bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300
+  {%- endif -%}
+{%- endset -%}
+<span class="inline-flex px-2 py-0.5 rounded-full text-xs font-medium {{ cls }}">{{ labels.get(value.name, value.name) }}</span>
+{% endmacro %}
+
+
+{# --- 分页：base 是路径，qs 是已有 query（带 ? 开头，或 空串）--- #}
+{% macro pagination(page, total_pages, base, qs="") %}
+<div class="flex items-center justify-between text-sm text-slate-600 dark:text-slate-400">
+    <span>共 {{ total_pages }} 页，当前第 {{ page }} 页</span>
+    <div class="flex items-center gap-2">
+        {%- set sep = "&" if qs else "?" -%}
+        {% if page > 1 %}
+        <a href="{{ base }}{{ qs }}{{ sep }}page={{ page - 1 }}"
+           class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 hover:bg-slate-50 dark:hover:bg-slate-700">上一页</a>
+        {% else %}
+        <span class="rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-slate-300 dark:text-slate-600 cursor-not-allowed">上一页</span>
+        {% endif %}
+        {% if page < total_pages %}
+        <a href="{{ base }}{{ qs }}{{ sep }}page={{ page + 1 }}"
+           class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 hover:bg-slate-50 dark:hover:bg-slate-700">下一页</a>
+        {% else %}
+        <span class="rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-slate-300 dark:text-slate-600 cursor-not-allowed">下一页</span>
+        {% endif %}
+    </div>
+</div>
+{% endmacro %}
+
+
+{# --- 确认提交的删除按钮（POST 表单）--- #}
+{% macro delete_form(action, csrf_token, confirm="确定删除吗？", label="删除") %}
+<form method="post" action="{{ action }}" class="inline" onsubmit="return confirm('{{ confirm }}');">
+    {{ csrf_field(csrf_token) }}
+    <button type="submit" class="text-red-600 hover:text-red-800 font-medium">{{ label }}</button>
+</form>
+{% endmacro %}
+
+
+{# --- 带 label 的表单字段（text/email/password/number）--- #}
+{% macro form_field(name, label, value="", type="text", required=False, maxlength=None, minlength=None, pattern=None, placeholder="", hint="", disabled=False, readonly=False) %}
+<div>
+    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+        {{ label }}
+        {%- if required %} <span class="text-red-500">*</span>{% endif -%}
+    </label>
+    <input type="{{ type }}" name="{{ name }}" value="{{ value }}"
+        {%- if required %} required{% endif -%}
+        {%- if maxlength %} maxlength="{{ maxlength }}"{% endif -%}
+        {%- if minlength %} minlength="{{ minlength }}"{% endif -%}
+        {%- if pattern %} pattern="{{ pattern }}"{% endif -%}
+        {%- if placeholder %} placeholder="{{ placeholder }}"{% endif -%}
+        {%- if disabled %} disabled{% endif -%}
+        {%- if readonly %} readonly{% endif -%}
+        class="block w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500{% if readonly or disabled %} bg-slate-100 dark:bg-slate-800 cursor-not-allowed{% endif %}">
+    {% if hint %}<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">{{ hint }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+
+{# --- textarea 字段 --- #}
+{% macro form_textarea(name, label, value="", rows=3, maxlength=None, placeholder="", hint="", required=False) %}
+<div>
+    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+        {{ label }}
+        {%- if required %} <span class="text-red-500">*</span>{% endif -%}
+    </label>
+    <textarea name="{{ name }}" rows="{{ rows }}"
+        {%- if maxlength %} maxlength="{{ maxlength }}"{% endif -%}
+        {%- if placeholder %} placeholder="{{ placeholder }}"{% endif -%}
+        {%- if required %} required{% endif -%}
+        class="block w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">{{ value }}</textarea>
+    {% if hint %}<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">{{ hint }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+
+{# --- 空态行（tbody 里用）--- #}
+{% macro empty_row(colspan, text="暂无数据") %}
+<tr><td colspan="{{ colspan }}" class="px-4 py-10 text-center text-slate-400 dark:text-slate-500">{{ text }}</td></tr>
+{% endmacro %}
+
+
+{# --- 错误横幅（红底） --- #}
+{% macro error_banner(message) %}
+{% if message %}
+<div class="mb-4 rounded-lg bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-700 px-4 py-3 text-sm text-red-700 dark:text-red-300">{{ message }}</div>
+{% endif %}
+{% endmacro %}
+
+
+{# --- 成功横幅（绿底） --- #}
+{% macro success_banner(message) %}
+{% if message %}
+<div class="mb-4 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-700 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300">{{ message }}</div>
+{% endif %}
+{% endmacro %}
+
+
+{# --- 日期范围输入对（created_from / created_to） --- #}
+{% macro date_range(name_from, name_to, value_from="", value_to="", label="日期范围") %}
+<div class="flex items-center gap-2">
+    <label class="text-sm text-slate-600 dark:text-slate-400 whitespace-nowrap">{{ label }}</label>
+    <input type="date" name="{{ name_from }}" value="{{ value_from }}"
+        class="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+    <span class="text-slate-400 dark:text-slate-500">~</span>
+    <input type="date" name="{{ name_to }}" value="{{ value_to }}"
+        class="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+</div>
+{% endmacro %}
+
+
+{# --- 多选下拉（checkbox 展开式）；submit 时会重复 name[] --- #}
+{# options: [{value, label}]; selected: iterable of value #}
+{% macro multi_select(name, label, options, selected=None, placeholder="全部") %}
+<div x-data="{ open: false, selected: {{ (selected or []) | tojson }} }"
+     @click.outside="open = false"
+     class="relative inline-block text-sm min-w-[160px]">
+    <button type="button" @click="open = !open"
+        class="w-full flex items-center justify-between rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800">
+        <span>
+            <span class="text-slate-500 dark:text-slate-400">{{ label }}:</span>
+            <template x-if="selected.length === 0">
+                <span class="text-slate-400 dark:text-slate-500">{{ placeholder }}</span>
+            </template>
+            <template x-if="selected.length > 0">
+                <span x-text="'已选 ' + selected.length + ' 项'"></span>
+            </template>
+        </span>
+        <span class="text-slate-400">▾</span>
+    </button>
+    <div x-show="open" x-cloak
+         class="absolute z-20 mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 shadow-lg max-h-60 overflow-auto">
+        {% for opt in options %}
+        <label class="flex items-center gap-2 px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+            <input type="checkbox" name="{{ name }}" value="{{ opt.value }}"
+                   {% if selected and opt.value in selected %}checked{% endif %}
+                   class="rounded border-slate-300 text-brand-600 focus:ring-brand-500">
+            <span class="text-slate-700 dark:text-slate-200">{{ opt.label }}</span>
+        </label>
+        {% endfor %}
+    </div>
+</div>
+{% endmacro %}
+
+
+{# --- Markdown 编辑器（textarea + 实时预览 + 三模式切换）--- #}
+{# 依赖 Alpine.js + marked.min.js（在 _shared/base.html 里预加载）。
+   textarea[name=<name>] 就是 Markdown 源码；前端只做预览，不改 submit 值。
+   展示时推荐后端用同一份 marked 再渲 HTML（或接 markdown-it / mistune）。 #}
+{% macro markdown_editor(name, label, value="", rows=10, placeholder="", hint="", required=False) %}
+<div x-data="markdownEditor({ initial: {{ value | tojson }} })">
+    <div class="flex items-center justify-between mb-1">
+        <label class="text-sm font-medium text-slate-700 dark:text-slate-300">
+            {{ label }}
+            {%- if required %} <span class="text-red-500">*</span>{% endif -%}
+        </label>
+        <div class="inline-flex rounded-md border border-slate-300 dark:border-slate-600 text-xs overflow-hidden">
+            <button type="button" @click.prevent="toggle('edit')"
+                :class="mode === 'edit' ? 'bg-slate-100 dark:bg-slate-700 text-slate-900 dark:text-white' : 'bg-white dark:bg-slate-900 text-slate-500'"
+                class="px-3 py-1">编辑</button>
+            <button type="button" @click.prevent="toggle('split')"
+                :class="mode === 'split' ? 'bg-slate-100 dark:bg-slate-700 text-slate-900 dark:text-white' : 'bg-white dark:bg-slate-900 text-slate-500'"
+                class="px-3 py-1 border-x border-slate-300 dark:border-slate-600">分屏</button>
+            <button type="button" @click.prevent="toggle('preview')"
+                :class="mode === 'preview' ? 'bg-slate-100 dark:bg-slate-700 text-slate-900 dark:text-white' : 'bg-white dark:bg-slate-900 text-slate-500'"
+                class="px-3 py-1">预览</button>
+        </div>
+    </div>
+    <div class="border border-slate-300 dark:border-slate-600 rounded-lg overflow-hidden"
+         :class="{ 'grid grid-cols-2': mode === 'split' }">
+        <textarea name="{{ name }}" rows="{{ rows }}"
+            x-model="value" x-on:input="onInput"
+            {%- if required %} required{% endif -%}
+            placeholder="{{ placeholder }}"
+            x-show="mode !== 'preview'"
+            class="block w-full bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-3 py-2 font-mono text-sm focus:outline-none"></textarea>
+        <div x-show="mode !== 'edit'"
+            class="max-w-none p-3 bg-slate-50 dark:bg-slate-800 overflow-auto text-sm text-slate-800 dark:text-slate-200"
+            :class="{ 'border-l border-slate-300 dark:border-slate-600': mode === 'split' }"
+            x-html="preview"></div>
+    </div>
+    {% if hint %}<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">{{ hint }}</p>{% endif %}
+</div>
+{% endmacro %}

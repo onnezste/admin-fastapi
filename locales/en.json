@@ -1,0 +1,88 @@
+{
+    "common": {
+        "login": "Sign In",
+        "logout": "Sign Out",
+        "register": "Sign Up",
+        "submit": "Submit",
+        "save": "Save",
+        "cancel": "Cancel",
+        "back": "Back",
+        "settings": "Settings",
+        "profile": "My Profile",
+        "home": "Home",
+        "theme_light": "Light",
+        "theme_dark": "Dark",
+        "language": "Language",
+        "chinese": "中文",
+        "english": "English"
+    },
+    "nav": {
+        "title": "Member Portal",
+        "greeting": "Hi"
+    },
+    "index": {
+        "welcome_back": "Welcome back",
+        "points_label": "Current points",
+        "complete_profile_tip": "Complete your profile to unlock member benefits",
+        "card_profile_title": "My Profile",
+        "card_profile_desc": "View and edit personal information",
+        "card_logout_title": "Sign Out",
+        "card_logout_desc": "End current session",
+        "guest_heading": "Welcome",
+        "guest_sub": "Sign in or register to access member content",
+        "guest_login_btn": "Sign In",
+        "guest_register_btn": "Register for Free"
+    },
+    "login": {
+        "title": "Member Login",
+        "account_label": "Account",
+        "account_hint": "(username / mobile / email)",
+        "password_label": "Password",
+        "submit": "Sign In",
+        "no_account": "Don't have an account?",
+        "to_register": "Register now"
+    },
+    "register": {
+        "title": "Create Account",
+        "subtitle": "Fill in any one of username / mobile / email",
+        "username_label": "Username",
+        "mobile_label": "Mobile",
+        "email_label": "Email",
+        "nickname_label": "Nickname (optional)",
+        "password_label": "Password",
+        "password_hint": "At least 8 characters",
+        "confirm_password_label": "Confirm Password",
+        "submit": "Register & Sign In",
+        "has_account": "Already have an account?",
+        "to_login": "Sign in",
+        "password_mismatch": "Passwords do not match"
+    },
+    "profile": {
+        "success_profile": "Profile updated",
+        "success_password": "Password updated",
+        "account_info": "Account Information",
+        "username": "Username",
+        "mobile": "Mobile",
+        "email": "Email",
+        "points": "Points",
+        "registered_at": "Registered",
+        "edit_profile": "Edit Profile",
+        "nickname": "Nickname",
+        "gender": "Gender",
+        "gender_unknown": "Unknown",
+        "gender_male": "Male",
+        "gender_female": "Female",
+        "gender_other": "Other",
+        "avatar_url": "Avatar URL",
+        "bio": "Bio",
+        "save_profile": "Save Profile",
+        "change_password": "Change Password",
+        "old_password": "Current Password",
+        "new_password": "New Password (at least 8)",
+        "confirm_password": "Confirm New Password",
+        "submit_password": "Update Password"
+    },
+    "footer": {
+        "copyright": "© 2026 Member Portal · Powered by FastAPI + HTMX"
+    }
+}

@@ -1,0 +1,69 @@
+{% extends "admin/_layout.html" %}
+
+{% block page_title %}发送站内信{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl">
+    <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+        <h2 class="text-lg font-semibold text-slate-900 mb-4">发送站内信</h2>
+
+        {% if error %}
+        <div class="mb-4 rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">{{ error }}</div>
+        {% endif %}
+
+        <form method="post" action="/admin/messages/new" class="space-y-4" x-data="{broadcast: {{ 'true' if form.broadcast == '1' else 'false' }}}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+            <label class="flex items-center gap-2">
+                <input type="checkbox" name="broadcast" value="1" x-model="broadcast"
+                       class="rounded border-slate-300 text-brand-600 focus:ring-brand-500">
+                <span class="text-sm text-slate-700">广播给所有会员</span>
+            </label>
+
+            <div x-show="!broadcast">
+                <label class="block text-sm font-medium text-slate-700 mb-1">收件人会员 ID</label>
+                <input type="number" name="recipient_id" value="{{ form.recipient_id or '' }}"
+                       :required="!broadcast"
+                       class="block w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <p class="text-xs text-slate-500 mt-1">在「会员管理」列表里复制对方 ID</p>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">标题 <span class="text-red-500">*</span></label>
+                <input type="text" name="title" value="{{ form.title or '' }}" required maxlength="128"
+                       class="block w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">正文 <span class="text-red-500">*</span></label>
+                <textarea name="body" rows="6" required
+                       class="block w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">{{ form.body or '' }}</textarea>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">级别</label>
+                    <select name="level"
+                        class="block w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        <option value="info" {% if form.level == 'info' %}selected{% endif %}>普通 info</option>
+                        <option value="success" {% if form.level == 'success' %}selected{% endif %}>成功 success</option>
+                        <option value="warning" {% if form.level == 'warning' %}selected{% endif %}>提醒 warning</option>
+                        <option value="error" {% if form.level == 'error' %}selected{% endif %}>错误 error</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">跳转 URL</label>
+                    <input type="text" name="link_url" value="{{ form.link_url or '' }}" maxlength="255"
+                           placeholder="/me 或 https://..."
+                           class="block w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3 pt-2">
+                <button type="submit" class="rounded-lg bg-brand-600 text-white px-5 py-2 text-sm font-semibold hover:bg-brand-700">发送</button>
+                <a href="/admin/messages" class="rounded-lg border border-slate-300 px-5 py-2 text-sm hover:bg-slate-50">取消</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

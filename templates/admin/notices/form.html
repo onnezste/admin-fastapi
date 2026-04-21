@@ -1,0 +1,88 @@
+{% extends "admin/_layout.html" %}
+{% from "_shared/_macros.html" import markdown_editor %}
+
+{% block page_title %}
+{% if mode == 'new' %}新建公告{% else %}编辑公告{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl">
+    <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+        <h3 class="text-lg font-semibold text-slate-900 mb-6">
+            {% if mode == 'new' %}新建公告{% else %}编辑「{{ notice.title }}」{% endif %}
+        </h3>
+
+        {% if error %}
+        <div class="mb-4 rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">{{ error }}</div>
+        {% endif %}
+
+        <form method="post"
+            action="{% if mode == 'new' %}/admin/notices/new{% else %}/admin/notices/{{ notice.id }}/edit{% endif %}"
+            class="space-y-5">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">
+                    标题 <span class="text-red-500">*</span>
+                </label>
+                <input type="text" name="title" required minlength="1" maxlength="128"
+                    value="{{ form.title or '' }}"
+                    class="block w-full rounded-lg border border-slate-300 px-3 py-2 text-base
+                           focus:outline-none focus:ring-2 focus:ring-brand-500">
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">摘要</label>
+                <input type="text" name="summary" maxlength="255"
+                    value="{{ form.summary }}"
+                    placeholder="列表页展示；留空则自动截取正文"
+                    class="block w-full rounded-lg border border-slate-300 px-3 py-2
+                           focus:outline-none focus:ring-2 focus:ring-brand-500">
+            </div>
+
+            {{ markdown_editor(
+                "content",
+                "正文",
+                value=form.content,
+                rows=14,
+                hint="支持 Markdown 语法；右上角可切预览"
+            ) }}
+
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">封面图 URL</label>
+                <input type="url" name="cover_url" maxlength="255"
+                    value="{{ form.cover_url }}"
+                    placeholder="https://..."
+                    class="block w-full rounded-lg border border-slate-300 px-3 py-2
+                           focus:outline-none focus:ring-2 focus:ring-brand-500">
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">发布时间</label>
+                    <input type="datetime-local" name="publish_at"
+                        value="{{ form.publish_at }}"
+                        class="block w-full rounded-lg border border-slate-300 px-3 py-2
+                               focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    <p class="mt-1 text-xs text-slate-400">留空 = 立即发布（状态设为已发布时）</p>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">状态</label>
+                    <select name="status" class="block w-full rounded-lg border border-slate-300 px-3 py-2">
+                        <option value="0" {% if form.status == 0 %}selected{% endif %}>草稿</option>
+                        <option value="1" {% if form.status == 1 %}selected{% endif %}>发布</option>
+                        <option value="2" {% if form.status == 2 %}selected{% endif %}>归档</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3 pt-4 border-t border-slate-200">
+                <button type="submit" class="rounded-lg bg-brand-600 text-white px-5 py-2 text-sm font-semibold hover:bg-brand-700">
+                    {% if mode == 'new' %}创建公告{% else %}保存修改{% endif %}
+                </button>
+                <a href="/admin/notices" class="rounded-lg border border-slate-300 px-5 py-2 text-sm hover:bg-slate-50">返回</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

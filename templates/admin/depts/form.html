@@ -1,0 +1,116 @@
+{% extends "admin/_layout.html" %}
+
+{% block page_title %}
+{% if mode == 'new' %}新建部门{% else %}编辑部门{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl">
+    <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+        <h3 class="text-lg font-semibold text-slate-900 mb-6">
+            {% if mode == 'new' %}新建部门{% else %}编辑「{{ dept.name }}」{% endif %}
+        </h3>
+
+        {% if error %}
+        <div class="mb-4 rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
+            {{ error }}
+        </div>
+        {% endif %}
+
+        <form method="post"
+            action="{% if mode == 'new' %}/admin/depts/new{% else %}/admin/depts/{{ dept.id }}/edit{% endif %}"
+            class="space-y-5">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">
+                        部门标识 (code) <span class="text-red-500">*</span>
+                    </label>
+                    <input type="text" name="code" required minlength="1" maxlength="64"
+                        value="{{ form.code }}"
+                        pattern="[a-z][a-z0-9_\-]*"
+                        {% if mode == 'edit' %}readonly disabled{% endif %}
+                        class="block w-full rounded-lg border border-slate-300 px-3 py-2 font-mono
+                               focus:outline-none focus:ring-2 focus:ring-brand-500
+                               {% if mode == 'edit' %}bg-slate-100 cursor-not-allowed{% endif %}">
+                    {% if mode == 'edit' %}
+                    <p class="mt-1 text-xs text-slate-400">创建后不可修改</p>
+                    {% endif %}
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">
+                        显示名 <span class="text-red-500">*</span>
+                    </label>
+                    <input type="text" name="name" required minlength="1" maxlength="64"
+                        value="{{ form.name }}"
+                        class="block w-full rounded-lg border border-slate-300 px-3 py-2
+                               focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">父部门</label>
+                <select name="parent_id"
+                    class="block w-full rounded-lg border border-slate-300 px-3 py-2
+                           focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    <option value="">（根部门）</option>
+                    {% for p in parent_candidates %}
+                        {% if not dept or p.id != dept.id %}
+                        <option value="{{ p.id }}" {% if form.parent_id == p.id %}selected{% endif %}>
+                            {{ p.name }} ({{ p.code }})
+                        </option>
+                        {% endif %}
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">联系电话</label>
+                    <input type="tel" name="phone" maxlength="20"
+                        value="{{ form.phone }}"
+                        class="block w-full rounded-lg border border-slate-300 px-3 py-2
+                               focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">联系邮箱</label>
+                    <input type="email" name="email" maxlength="128"
+                        value="{{ form.email }}"
+                        class="block w-full rounded-lg border border-slate-300 px-3 py-2
+                               focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">状态</label>
+                    <select name="status"
+                        class="block w-full rounded-lg border border-slate-300 px-3 py-2
+                               focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        <option value="1" {% if form.status == 1 %}selected{% endif %}>启用</option>
+                        <option value="0" {% if form.status == 0 %}selected{% endif %}>禁用</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">排序</label>
+                    <input type="number" name="sort_order" value="{{ form.sort_order }}"
+                        class="block w-full rounded-lg border border-slate-300 px-3 py-2
+                               focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3 pt-4 border-t border-slate-200">
+                <button type="submit"
+                    class="rounded-lg bg-brand-600 text-white px-5 py-2 text-sm font-semibold hover:bg-brand-700">
+                    {% if mode == 'new' %}创建部门{% else %}保存修改{% endif %}
+                </button>
+                <a href="/admin/depts"
+                    class="rounded-lg border border-slate-300 px-5 py-2 text-sm hover:bg-slate-50">
+                    返回
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

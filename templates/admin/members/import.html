@@ -1,0 +1,109 @@
+{% extends "admin/_layout.html" %}
+
+{% block page_title %}批量导入会员{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+        <h2 class="text-lg font-semibold text-slate-900 mb-2">1. 上传 CSV / XLSX</h2>
+        <p class="text-sm text-slate-600 mb-4">
+            支持列名（大小写不敏感）：<code class="bg-slate-100 rounded px-1 mx-1">username/用户名</code>
+            <code class="bg-slate-100 rounded px-1 mx-1">mobile/手机号</code>
+            <code class="bg-slate-100 rounded px-1 mx-1">email/邮箱</code>
+            <code class="bg-slate-100 rounded px-1 mx-1">nickname/昵称</code>
+            <code class="bg-slate-100 rounded px-1 mx-1">password/密码</code>
+            <code class="bg-slate-100 rounded px-1 mx-1">points/积分</code>
+            <code class="bg-slate-100 rounded px-1 mx-1">level_id/等级ID</code>
+            。用户名 / 手机号 / 邮箱 至少填一项。
+        </p>
+
+        {% if error %}
+        <div class="mb-4 rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">{{ error }}</div>
+        {% endif %}
+
+        <form method="post" action="/admin/members/import/preview" enctype="multipart/form-data"
+              class="flex items-center gap-3">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="file" name="file" accept=".csv,.xlsx" required
+                   class="block text-sm text-slate-700 file:mr-3 file:py-2 file:px-4 file:rounded-md
+                          file:border file:border-slate-300 file:text-sm file:font-medium
+                          file:bg-slate-50 hover:file:bg-slate-100">
+            <button type="submit"
+                class="rounded-lg bg-slate-900 text-white px-4 py-2 text-sm font-medium hover:bg-slate-700">
+                解析并预览
+            </button>
+            <a href="/admin/members"
+                class="rounded-lg border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50">返回列表</a>
+        </form>
+    </div>
+
+    {% if preview %}
+    <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+        <h2 class="text-lg font-semibold text-slate-900 mb-2">2. 预览结果</h2>
+        <div class="flex items-center gap-4 text-sm mb-4">
+            <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 font-medium">
+                合法 {{ preview.ok_rows | length }} 条
+            </span>
+            <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-red-50 text-red-700 font-medium">
+                错误 {{ preview.errors | length }} 条
+            </span>
+        </div>
+
+        {% if preview.errors %}
+        <div class="mb-4 rounded-lg bg-amber-50 border border-amber-200 p-3 text-sm">
+            <div class="font-medium text-amber-800 mb-2">这些行将被跳过：</div>
+            <ul class="space-y-1 text-amber-700 max-h-60 overflow-auto">
+                {% for err in preview.errors %}
+                <li>第 {{ err.line }} 行：{{ err.message }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
+        {% if preview.ok_rows %}
+        <div class="overflow-auto border border-slate-200 rounded-lg mb-4 max-h-80">
+            <table class="w-full text-sm">
+                <thead class="bg-slate-50 text-slate-600 text-left sticky top-0">
+                    <tr>
+                        <th class="px-3 py-2 font-medium">用户名</th>
+                        <th class="px-3 py-2 font-medium">手机</th>
+                        <th class="px-3 py-2 font-medium">邮箱</th>
+                        <th class="px-3 py-2 font-medium">昵称</th>
+                        <th class="px-3 py-2 font-medium">等级</th>
+                        <th class="px-3 py-2 font-medium">积分</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for r in preview.ok_rows[:20] %}
+                    <tr>
+                        <td class="px-3 py-2">{{ r.username or '—' }}</td>
+                        <td class="px-3 py-2 font-mono">{{ r.mobile or '—' }}</td>
+                        <td class="px-3 py-2">{{ r.email or '—' }}</td>
+                        <td class="px-3 py-2">{{ r.nickname or '—' }}</td>
+                        <td class="px-3 py-2">{{ r.level_id or '—' }}</td>
+                        <td class="px-3 py-2">{{ r.points }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% if preview.ok_rows | length > 20 %}
+            <div class="px-3 py-2 text-xs text-slate-500 bg-slate-50 border-t border-slate-200">
+                仅显示前 20 条，全部 {{ preview.ok_rows | length }} 条将一并提交
+            </div>
+            {% endif %}
+        </div>
+
+        <form method="post" action="/admin/members/import/commit"
+              onsubmit="return confirm('确定提交 {{ preview.ok_rows | length }} 条会员数据？');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="payload" value="{{ preview_payload }}">
+            <button type="submit"
+                class="rounded-lg bg-brand-600 text-white px-5 py-2 text-sm font-semibold hover:bg-brand-700">
+                确认提交
+            </button>
+        </form>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

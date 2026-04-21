@@ -1,0 +1,106 @@
+{% extends "admin/_layout.html" %}
+{% from "_shared/_macros.html" import date_range %}
+
+{% block page_title %}审计日志{% endblock %}
+
+{% block content %}
+<div class="space-y-4">
+    {# 筛选工具条 #}
+    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <form method="get" action="/admin/audit-logs" class="flex items-center gap-2 flex-wrap">
+            <input type="text" name="keyword" value="{{ keyword }}" placeholder="操作者 / IP / 详情"
+                class="rounded-lg border border-slate-300 px-3 py-2 text-sm w-60 focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <select name="action"
+                class="rounded-lg border border-slate-300 px-3 py-2 text-sm max-w-[200px] focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <option value="">全部动作</option>
+                {% for act in action_options %}
+                <option value="{{ act }}" {% if act == action %}selected{% endif %}>{{ act }}</option>
+                {% endfor %}
+            </select>
+            <input type="number" name="actor_user_id" value="{{ actor_user_id or '' }}" placeholder="操作者 ID"
+                class="rounded-lg border border-slate-300 px-3 py-2 text-sm w-32 focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <input type="text" name="target_type" value="{{ target_type }}" placeholder="目标类型"
+                class="rounded-lg border border-slate-300 px-3 py-2 text-sm w-32 focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <input type="number" name="target_id" value="{{ target_id or '' }}" placeholder="目标 ID"
+                class="rounded-lg border border-slate-300 px-3 py-2 text-sm w-32 focus:outline-none focus:ring-2 focus:ring-brand-500">
+            {{ date_range("created_from", "created_to", created_from, created_to, "时间") }}
+            <button type="submit" class="rounded-lg bg-slate-900 text-white px-4 py-2 text-sm font-medium hover:bg-slate-700">搜索</button>
+            {% if keyword or action or actor_user_id or target_type or target_id or created_from or created_to %}
+            <a href="/admin/audit-logs" class="rounded-lg border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50">重置</a>
+            {% endif %}
+
+            {% set export_qs %}?keyword={{ keyword }}&action={{ action }}{% if actor_user_id %}&actor_user_id={{ actor_user_id }}{% endif %}{% if target_type %}&target_type={{ target_type }}{% endif %}{% if target_id %}&target_id={{ target_id }}{% endif %}&created_from={{ created_from }}&created_to={{ created_to }}{% endset %}
+            <span class="ml-auto flex gap-2">
+                <a href="/admin/audit-logs/export{{ export_qs }}&fmt=csv" class="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50">导出 CSV</a>
+                <a href="/admin/audit-logs/export{{ export_qs }}&fmt=xlsx" class="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50">导出 Excel</a>
+            </span>
+        </form>
+    </div>
+
+    <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+        <table class="w-full text-sm">
+            <thead class="bg-slate-50 text-slate-600 text-left">
+                <tr>
+                    <th class="px-4 py-3 font-medium">ID</th>
+                    <th class="px-4 py-3 font-medium">时间</th>
+                    <th class="px-4 py-3 font-medium">操作者</th>
+                    <th class="px-4 py-3 font-medium">动作</th>
+                    <th class="px-4 py-3 font-medium">目标</th>
+                    <th class="px-4 py-3 font-medium">IP</th>
+                    <th class="px-4 py-3 font-medium">详情</th>
+                    <th class="px-4 py-3 font-medium text-right"></th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for r in items %}
+                <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3 text-slate-500 font-mono">{{ r.id }}</td>
+                    <td class="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">{{ r.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                    <td class="px-4 py-3">
+                        {% if r.actor_username %}
+                        <div class="font-medium text-slate-900">{{ r.actor_username }}</div>
+                        {% if r.actor_user_id %}<div class="text-xs text-slate-500 font-mono">#{{ r.actor_user_id }}</div>{% endif %}
+                        {% else %}
+                        <span class="text-slate-400">系统</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-3">
+                        {% set color = 'slate' %}
+                        {% if '.failure' in r.action or '.delete' in r.action %}{% set color = 'red' %}
+                        {% elif '.success' in r.action or '.create' in r.action %}{% set color = 'emerald' %}
+                        {% elif '.update' in r.action or 'changed' in r.action %}{% set color = 'blue' %}
+                        {% elif '.assign' in r.action or 'bulk' in r.action %}{% set color = 'amber' %}
+                        {% endif %}
+                        <span class="inline-flex px-2 py-0.5 rounded-full bg-{{ color }}-50 text-{{ color }}-700 text-xs font-mono">{{ r.action }}</span>
+                    </td>
+                    <td class="px-4 py-3 text-xs text-slate-600">
+                        {% if r.target_type %}
+                        <span class="text-slate-400">{{ r.target_type }}</span>
+                        {% if r.target_id %}<span class="font-mono">#{{ r.target_id }}</span>{% endif %}
+                        {% else %}—{% endif %}
+                    </td>
+                    <td class="px-4 py-3 text-xs text-slate-600 font-mono">{{ r.ip or '—' }}</td>
+                    <td class="px-4 py-3 text-xs text-slate-600 max-w-[240px] truncate" title="{{ r.detail or '' }}">{{ r.detail or '—' }}</td>
+                    <td class="px-4 py-3 text-right">
+                        <a href="/admin/audit-logs/{{ r.id }}" class="text-brand-600 hover:text-brand-800 text-xs font-medium">查看</a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="8" class="px-4 py-10 text-center text-slate-400">暂无数据</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if total_pages > 1 %}
+    <div class="flex items-center justify-between text-sm text-slate-600">
+        <span>共 {{ total }} 条，第 {{ page }} / {{ total_pages }} 页</span>
+        <div class="flex items-center gap-2">
+            {% set base_qs %}?keyword={{ keyword }}&action={{ action }}{% if actor_user_id %}&actor_user_id={{ actor_user_id }}{% endif %}{% if target_type %}&target_type={{ target_type }}{% endif %}{% if target_id %}&target_id={{ target_id }}{% endif %}&created_from={{ created_from }}&created_to={{ created_to }}{% endset %}
+            {% if page > 1 %}<a href="/admin/audit-logs{{ base_qs }}&page={{ page - 1 }}" class="rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50">上一页</a>{% endif %}
+            {% if page < total_pages %}<a href="/admin/audit-logs{{ base_qs }}&page={{ page + 1 }}" class="rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50">下一页</a>{% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

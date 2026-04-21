@@ -1,0 +1,37 @@
+# 生产 compose override：只覆盖 app / worker / scheduler 三个服务，
+# 让它们从 GHCR 拉镜像而不本地构建。
+#
+# 用法：
+#   export DOCKER_IMAGE=ghcr.io/<owner>/<repo>:v1.2.3    # 或 :latest
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile app up -d
+#
+# postgres / redis 完全复用主文件的定义，这里不重复。
+
+services:
+  app:
+    image: ${DOCKER_IMAGE:-ghcr.io/owner/repo:latest}
+    # 覆盖主 compose 的 build，生产不需要本地构建
+    build: !reset null
+    pull_policy: always
+
+  worker:
+    image: ${DOCKER_IMAGE:-ghcr.io/owner/repo:latest}
+    pull_policy: always
+
+  scheduler:
+    profiles: [app]
+    image: ${DOCKER_IMAGE:-ghcr.io/owner/repo:latest}
+    container_name: admin_scheduler
+    restart: unless-stopped
+    pull_policy: always
+    env_file:
+      - .env
+    environment:
+      POSTGRES_HOST: postgres
+      REDIS_HOST: redis
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: ["taskiq", "scheduler", "app.tasks:scheduler"]

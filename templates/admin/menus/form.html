@@ -1,0 +1,151 @@
+{% extends "admin/_layout.html" %}
+
+{% block page_title %}
+{% if mode == 'new' %}新建菜单节点{% else %}编辑菜单节点{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl">
+    <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+        <h3 class="text-lg font-semibold text-slate-900 mb-6">
+            {% if mode == 'new' %}新建菜单节点{% else %}编辑「{{ menu.name }}」{% endif %}
+        </h3>
+
+        {% if error %}
+        <div class="mb-4 rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
+            {{ error }}
+        </div>
+        {% endif %}
+
+        <form method="post"
+            action="{% if mode == 'new' %}/admin/menus/new{% else %}/admin/menus/{{ menu.id }}/edit{% endif %}"
+            class="space-y-5">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">
+                    权限标识 (code) <span class="text-red-500">*</span>
+                </label>
+                <input type="text" name="code" required minlength="1" maxlength="128"
+                    value="{{ form.code }}"
+                    pattern="[a-z][a-z0-9:_\-]*"
+                    {% if mode == 'edit' %}readonly disabled{% endif %}
+                    class="block w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 font-mono
+                           focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500
+                           {% if mode == 'edit' %}bg-slate-100 cursor-not-allowed{% endif %}">
+                <p class="mt-1 text-xs text-slate-400">
+                    {% if mode == 'edit' %}
+                        标识创建后不可修改
+                    {% else %}
+                        冒号分层；例：<code>system:user:list</code>
+                    {% endif %}
+                </p>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">
+                    显示名 <span class="text-red-500">*</span>
+                </label>
+                <input type="text" name="name" required minlength="1" maxlength="64"
+                    value="{{ form.name }}"
+                    class="block w-full rounded-lg border border-slate-300 px-3 py-2
+                           focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500">
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">类型</label>
+                    <select name="type"
+                        class="block w-full rounded-lg border border-slate-300 px-3 py-2
+                               focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        <option value="0" {% if form.type == 0 %}selected{% endif %}>目录</option>
+                        <option value="1" {% if form.type == 1 %}selected{% endif %}>菜单</option>
+                        <option value="2" {% if form.type == 2 %}selected{% endif %}>按钮</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">父节点</label>
+                    <select name="parent_id"
+                        class="block w-full rounded-lg border border-slate-300 px-3 py-2
+                               focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        <option value="">（根节点）</option>
+                        {% for p in parent_candidates %}
+                            {% if not menu or p.id != menu.id %}
+                            <option value="{{ p.id }}" {% if form.parent_id == p.id %}selected{% endif %}>
+                                {{ p.name }} ({{ p.code }})
+                            </option>
+                            {% endif %}
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">前端路径</label>
+                    <input type="text" name="path" maxlength="255"
+                        value="{{ form.path }}"
+                        placeholder="/system/user"
+                        class="block w-full rounded-lg border border-slate-300 px-3 py-2 font-mono
+                               focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    <p class="mt-1 text-xs text-slate-400">仅菜单类型需要</p>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">组件/模板路径</label>
+                    <input type="text" name="component" maxlength="255"
+                        value="{{ form.component }}"
+                        placeholder="admin/users/list.html"
+                        class="block w-full rounded-lg border border-slate-300 px-3 py-2 font-mono
+                               focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">图标</label>
+                    <input type="text" name="icon" maxlength="64"
+                        value="{{ form.icon }}"
+                        placeholder="users"
+                        class="block w-full rounded-lg border border-slate-300 px-3 py-2 font-mono
+                               focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    <p class="mt-1 text-xs text-slate-400">Lucide / Tabler 图标名</p>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">排序</label>
+                    <input type="number" name="sort_order" value="{{ form.sort_order }}"
+                        class="block w-full rounded-lg border border-slate-300 px-3 py-2
+                               focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">状态</label>
+                    <select name="status"
+                        class="block w-full rounded-lg border border-slate-300 px-3 py-2
+                               focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        <option value="1" {% if form.status == 1 %}selected{% endif %}>启用</option>
+                        <option value="0" {% if form.status == 0 %}selected{% endif %}>禁用</option>
+                    </select>
+                </div>
+            </div>
+
+            <div>
+                <label class="inline-flex items-center gap-2 text-sm text-slate-700">
+                    <input type="checkbox" name="visible" {% if form.visible %}checked{% endif %}
+                        class="rounded border-slate-300 text-brand-600 focus:ring-brand-500">
+                    在侧边栏显示（按钮类型通常取消勾选）
+                </label>
+            </div>
+
+            <div class="flex items-center gap-3 pt-4 border-t border-slate-200">
+                <button type="submit"
+                    class="rounded-lg bg-brand-600 text-white px-5 py-2 text-sm font-semibold hover:bg-brand-700">
+                    {% if mode == 'new' %}创建节点{% else %}保存修改{% endif %}
+                </button>
+                <a href="/admin/menus"
+                    class="rounded-lg border border-slate-300 px-5 py-2 text-sm hover:bg-slate-50">
+                    返回
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

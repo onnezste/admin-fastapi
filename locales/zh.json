@@ -1,0 +1,88 @@
+{
+    "common": {
+        "login": "登录",
+        "logout": "登出",
+        "register": "注册",
+        "submit": "提交",
+        "save": "保存",
+        "cancel": "取消",
+        "back": "返回",
+        "settings": "设置",
+        "profile": "我的资料",
+        "home": "首页",
+        "theme_light": "浅色",
+        "theme_dark": "深色",
+        "language": "语言",
+        "chinese": "中文",
+        "english": "English"
+    },
+    "nav": {
+        "title": "会员中心",
+        "greeting": "欢迎"
+    },
+    "index": {
+        "welcome_back": "欢迎回来",
+        "points_label": "当前积分",
+        "complete_profile_tip": "完善资料即可开启会员专属权益",
+        "card_profile_title": "我的资料",
+        "card_profile_desc": "查看与修改个人信息",
+        "card_logout_title": "退出登录",
+        "card_logout_desc": "清除当前会话",
+        "guest_heading": "欢迎访问",
+        "guest_sub": "登录或注册以查看会员专属内容",
+        "guest_login_btn": "立即登录",
+        "guest_register_btn": "免费注册"
+    },
+    "login": {
+        "title": "会员登录",
+        "account_label": "账号",
+        "account_hint": "（用户名 / 手机号 / 邮箱）",
+        "password_label": "密码",
+        "submit": "登录",
+        "no_account": "没有账号？",
+        "to_register": "立即注册"
+    },
+    "register": {
+        "title": "创建账号",
+        "subtitle": "用户名、手机号、邮箱 填写任意一项即可",
+        "username_label": "用户名",
+        "mobile_label": "手机号",
+        "email_label": "邮箱",
+        "nickname_label": "昵称（可选）",
+        "password_label": "密码",
+        "password_hint": "至少 8 位",
+        "confirm_password_label": "确认密码",
+        "submit": "注册并登录",
+        "has_account": "已有账号？",
+        "to_login": "直接登录",
+        "password_mismatch": "两次密码不一致"
+    },
+    "profile": {
+        "success_profile": "资料已更新",
+        "success_password": "密码已更新",
+        "account_info": "账号信息",
+        "username": "用户名",
+        "mobile": "手机号",
+        "email": "邮箱",
+        "points": "积分",
+        "registered_at": "注册时间",
+        "edit_profile": "修改资料",
+        "nickname": "昵称",
+        "gender": "性别",
+        "gender_unknown": "未知",
+        "gender_male": "男",
+        "gender_female": "女",
+        "gender_other": "其他",
+        "avatar_url": "头像 URL",
+        "bio": "个性签名",
+        "save_profile": "保存资料",
+        "change_password": "修改密码",
+        "old_password": "原密码",
+        "new_password": "新密码（至少 8 位）",
+        "confirm_password": "确认新密码",
+        "submit_password": "修改密码"
+    },
+    "footer": {
+        "copyright": "© 2026 会员中心 · Powered by FastAPI + HTMX"
+    }
+}

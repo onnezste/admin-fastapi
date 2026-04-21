@@ -1,0 +1,31 @@
+{# Toast 渲染：读 current_flash（由 templates.py context processor 注入）。
+   Alpine.js 组件：挂载即显示，4s 自动隐藏，并清掉 flash cookie 防重现。
+#}
+{% if current_flash %}
+{%- set level = current_flash.level -%}
+{%- set text = current_flash.text -%}
+{%- set cls = {
+  "success": "bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-900/60 dark:border-emerald-700 dark:text-emerald-100",
+  "info":    "bg-sky-50 border-sky-200 text-sky-800 dark:bg-sky-900/60 dark:border-sky-700 dark:text-sky-100",
+  "warning": "bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-900/60 dark:border-amber-700 dark:text-amber-100",
+  "error":   "bg-red-50 border-red-200 text-red-800 dark:bg-red-900/60 dark:border-red-700 dark:text-red-100",
+}[level] -%}
+<div x-data="{ show: true }"
+     x-init="document.cookie = 'flash=; Max-Age=0; Path=/'; setTimeout(() => show = false, 4000)"
+     x-show="show"
+     x-transition:enter="transition ease-out duration-200"
+     x-transition:enter-start="opacity-0 translate-y-2"
+     x-transition:enter-end="opacity-100 translate-y-0"
+     x-transition:leave="transition ease-in duration-150"
+     x-transition:leave-start="opacity-100"
+     x-transition:leave-end="opacity-0 translate-y-2"
+     class="fixed top-4 right-4 z-50 max-w-md rounded-lg border px-4 py-3 shadow-lg {{ cls }}">
+    <div class="flex items-start gap-3">
+        <span class="text-lg leading-5">
+            {%- if level == "success" %}✓{% elif level == "error" %}✕{% elif level == "warning" %}⚠{% else %}ℹ{% endif -%}
+        </span>
+        <div class="flex-1 text-sm">{{ text }}</div>
+        <button type="button" @click="show = false" class="text-current opacity-60 hover:opacity-100">×</button>
+    </div>
+</div>
+{% endif %}

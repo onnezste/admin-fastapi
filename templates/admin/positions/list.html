@@ -1,0 +1,81 @@
+{% extends "admin/_layout.html" %}
+
+{% block page_title %}岗位管理{% endblock %}
+
+{% block content %}
+<div class="space-y-4">
+    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center justify-between gap-4 flex-wrap">
+        <form method="get" action="/admin/positions" class="flex items-center gap-2 flex-wrap">
+            <input type="text" name="keyword" value="{{ keyword }}" placeholder="标识 / 名称 / 说明"
+                class="rounded-lg border border-slate-300 px-3 py-2 text-sm w-72
+                       focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <select name="status_filter"
+                class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                <option value="">全部状态</option>
+                <option value="1" {% if status_filter == PositionStatus.ACTIVE %}selected{% endif %}>启用</option>
+                <option value="0" {% if status_filter == PositionStatus.DISABLED %}selected{% endif %}>禁用</option>
+            </select>
+            <button type="submit" class="rounded-lg bg-slate-900 text-white px-4 py-2 text-sm font-medium hover:bg-slate-700">搜索</button>
+            {% if keyword or status_filter is not none %}
+            <a href="/admin/positions" class="rounded-lg border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50">重置</a>
+            {% endif %}
+        </form>
+        <a href="/admin/positions/new" class="rounded-lg bg-brand-600 text-white px-4 py-2 text-sm font-semibold hover:bg-brand-700">+ 新建岗位</a>
+    </div>
+
+    <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+        <table class="w-full text-sm">
+            <thead class="bg-slate-50 text-slate-600 text-left">
+                <tr>
+                    <th class="px-4 py-3 font-medium">ID</th>
+                    <th class="px-4 py-3 font-medium">标识</th>
+                    <th class="px-4 py-3 font-medium">名称</th>
+                    <th class="px-4 py-3 font-medium">说明</th>
+                    <th class="px-4 py-3 font-medium">状态</th>
+                    <th class="px-4 py-3 font-medium">排序</th>
+                    <th class="px-4 py-3 font-medium text-right">操作</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for p in items %}
+                <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3 text-slate-500">{{ p.id }}</td>
+                    <td class="px-4 py-3 font-mono text-slate-900">{{ p.code }}</td>
+                    <td class="px-4 py-3 font-medium text-slate-900">{{ p.name }}</td>
+                    <td class="px-4 py-3 text-slate-600">{{ p.description or '—' }}</td>
+                    <td class="px-4 py-3">
+                        {% if p.status == PositionStatus.ACTIVE %}
+                            <span class="inline-flex px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-medium">启用</span>
+                        {% else %}
+                            <span class="inline-flex px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-medium">禁用</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-3 text-slate-600">{{ p.sort_order }}</td>
+                    <td class="px-4 py-3 text-right space-x-2">
+                        <a href="/admin/positions/{{ p.id }}/edit" class="inline-block text-brand-600 hover:text-brand-800 font-medium">编辑</a>
+                        <form method="post" action="/admin/positions/{{ p.id }}/delete" class="inline"
+                            onsubmit="return confirm('确定删除岗位「{{ p.name }}」吗？');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <button type="submit" class="text-red-600 hover:text-red-800 font-medium">删除</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="px-4 py-10 text-center text-slate-400">暂无数据</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="flex items-center justify-between text-sm text-slate-600">
+        <span>共 {{ total }} 条，第 {{ page }} / {{ total_pages }} 页</span>
+        <div class="flex items-center gap-2">
+            {% set base_qs %}?keyword={{ keyword }}{% if status_filter is not none %}&status_filter={{ status_filter.value }}{% endif %}{% endset %}
+            {% if page > 1 %}<a href="/admin/positions{{ base_qs }}&page={{ page - 1 }}" class="rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50">上一页</a>
+            {% else %}<span class="rounded-lg border border-slate-200 px-3 py-1.5 text-slate-300 cursor-not-allowed">上一页</span>{% endif %}
+            {% if page < total_pages %}<a href="/admin/positions{{ base_qs }}&page={{ page + 1 }}" class="rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50">下一页</a>
+            {% else %}<span class="rounded-lg border border-slate-200 px-3 py-1.5 text-slate-300 cursor-not-allowed">下一页</span>{% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

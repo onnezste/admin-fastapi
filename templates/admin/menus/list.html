@@ -1,0 +1,98 @@
+{% extends "admin/_layout.html" %}
+
+{% block page_title %}菜单管理{% endblock %}
+
+{% block content %}
+<div class="space-y-4">
+    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
+        <div class="text-sm text-slate-500">
+            共 {{ items|length }} 个节点；按前序遍历展示，缩进表示层级。
+        </div>
+        <a href="/admin/menus/new"
+            class="rounded-lg bg-brand-600 text-white px-4 py-2 text-sm font-semibold hover:bg-brand-700">
+            + 新建节点
+        </a>
+    </div>
+
+    {% if request.query_params.get('error') %}
+    <div class="rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
+        {{ request.query_params.get('error') }}
+    </div>
+    {% endif %}
+
+    <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+        <table class="w-full text-sm">
+            <thead class="bg-slate-50 text-slate-600 text-left">
+                <tr>
+                    <th class="px-4 py-3 font-medium">名称 / 标识</th>
+                    <th class="px-4 py-3 font-medium">类型</th>
+                    <th class="px-4 py-3 font-medium">路径</th>
+                    <th class="px-4 py-3 font-medium">状态</th>
+                    <th class="px-4 py-3 font-medium">排序</th>
+                    <th class="px-4 py-3 font-medium text-right">操作</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for m, depth in items %}
+                <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3">
+                        <div class="flex items-start">
+                            <span style="display:inline-block;width:{{ depth * 20 }}px"></span>
+                            {% if depth > 0 %}
+                                <span class="text-slate-400 mr-2">└</span>
+                            {% endif %}
+                            <div>
+                                <div class="font-medium text-slate-900">{{ m.name }}</div>
+                                <div class="text-xs text-slate-500 font-mono">{{ m.code }}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="px-4 py-3">
+                        {% if m.type == MenuType.DIRECTORY %}
+                            <span class="inline-flex px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-xs">目录</span>
+                        {% elif m.type == MenuType.MENU %}
+                            <span class="inline-flex px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-xs">菜单</span>
+                        {% else %}
+                            <span class="inline-flex px-2 py-0.5 rounded bg-violet-50 text-violet-700 text-xs">按钮</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-3 text-slate-600 font-mono text-xs">{{ m.path or '—' }}</td>
+                    <td class="px-4 py-3">
+                        {% if m.status == MenuStatus.ACTIVE %}
+                            <span class="inline-flex px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-medium">启用</span>
+                        {% else %}
+                            <span class="inline-flex px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-medium">禁用</span>
+                        {% endif %}
+                        {% if not m.visible %}
+                            <span class="inline-flex px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-xs font-medium ml-1">隐藏</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-3 text-slate-600">{{ m.sort_order }}</td>
+                    <td class="px-4 py-3 text-right space-x-2">
+                        <a href="/admin/menus/new?parent_id={{ m.id }}"
+                            class="inline-block text-slate-600 hover:text-slate-900 font-medium">
+                            +子节点
+                        </a>
+                        <a href="/admin/menus/{{ m.id }}/edit"
+                            class="inline-block text-brand-600 hover:text-brand-800 font-medium">
+                            编辑
+                        </a>
+                        <form method="post" action="/admin/menus/{{ m.id }}/delete" class="inline"
+                            onsubmit="return confirm('确定删除「{{ m.name }}」吗？');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <button type="submit" class="text-red-600 hover:text-red-800 font-medium">
+                                删除
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" class="px-4 py-10 text-center text-slate-400">暂无菜单节点</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

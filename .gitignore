@@ -1,0 +1,68 @@
+# ============ Python ============
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+coverage.xml
+.tox/
+
+# ============ uv / venv ============
+.venv/
+venv/
+env/
+# uv.lock 应该纳入版本管理（对应用而言），不加进 gitignore
+
+# ============ 构建产物 ============
+build/
+dist/
+*.egg
+
+# ============ 敏感配置 ============
+.env
+.env.local
+.env.*.local
+# .env.example 需要纳入版本管理
+
+# ============ 编辑器 / IDE ============
+.DS_Store
+.idea/
+.vscode/
+.settings/
+.project
+.buildpath
+*.swp
+*.orig
+.hgignore.swp
+.svn
+
+# ============ 前端构建 ============
+node_modules/
+static/dist/                  # Tailwind CLI 输出产物
+!static/dist/.gitkeep         # 保留目录
+
+# ============ 业务上传（开发期不追踪） ============
+uploads/
+!uploads/.gitkeep
+
+# ============ 日志 ============
+log/
+logs/
+*.log
+
+# ============ 旧残留（重构期间逐步清理） ============
+composer.lock
+gitpush.sh
+pkg/
+bin/
+cbuild
+vender/
+
+# ============ 历史重建备份 ============
+.git.bak.*/

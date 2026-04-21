@@ -1,0 +1,67 @@
+{% extends "client/_layout.html" %}
+
+{% block page_title %}{{ t('common.login') }}{% endblock %}
+
+{% block content %}
+<div class="max-w-md mx-auto mt-8">
+    <div class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-8 shadow-sm">
+        <h1 class="text-2xl font-bold text-slate-900 dark:text-slate-100 mb-6">{{ t('login.title') }}</h1>
+
+        {% if error %}
+        <div class="mb-4 rounded-lg bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-700 px-4 py-3 text-sm text-red-700 dark:text-red-300">{{ error }}</div>
+        {% endif %}
+
+        <form method="post" action="/login" class="space-y-5">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="next" value="{{ next }}">
+            <div>
+                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    {{ t('login.account_label') }} <span class="text-slate-400">{{ t('login.account_hint') }}</span>
+                </label>
+                <input type="text" name="login" required maxlength="128"
+                    value="{{ login_value or '' }}" autofocus
+                    class="block w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-3 py-2
+                           focus:outline-none focus:ring-2 focus:ring-brand-500">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{{ t('login.password_label') }}</label>
+                <input type="password" name="password" required maxlength="200"
+                    class="block w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-3 py-2 font-mono
+                           focus:outline-none focus:ring-2 focus:ring-brand-500">
+            </div>
+            <button type="submit"
+                class="w-full rounded-lg bg-brand-600 text-white px-5 py-2.5 text-sm font-semibold hover:bg-brand-700">
+                {{ t('login.submit') }}
+            </button>
+        </form>
+
+        {% if oauth_providers %}
+        <div class="mt-6 flex items-center gap-3">
+            <div class="flex-1 h-px bg-slate-200 dark:bg-slate-700"></div>
+            <span class="text-xs text-slate-400">或使用第三方登录</span>
+            <div class="flex-1 h-px bg-slate-200 dark:bg-slate-700"></div>
+        </div>
+        <div class="mt-4 space-y-2">
+            {% if 'github' in oauth_providers %}
+            <a href="/oauth/github/login?next={{ next }}"
+                class="flex items-center justify-center gap-2 w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-4 py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-800">
+                <span>GitHub 登录</span>
+            </a>
+            {% endif %}
+            {% if 'wechat' in oauth_providers %}
+            <a href="/oauth/wechat/login?next={{ next }}"
+                class="flex items-center justify-center gap-2 w-full rounded-lg border border-green-400 dark:border-green-600 bg-green-50 dark:bg-green-900/30 text-green-800 dark:text-green-200 px-4 py-2 text-sm hover:bg-green-100 dark:hover:bg-green-900/50">
+                <span>微信登录</span>
+            </a>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <p class="mt-6 text-center text-sm text-slate-600 dark:text-slate-400">
+            {{ t('login.no_account') }}<a href="/register?next={{ next }}" class="text-brand-600 dark:text-brand-400 hover:text-brand-800 dark:hover:text-brand-300 font-medium">{{ t('login.to_register') }}</a>
+            <span class="mx-2 text-slate-300 dark:text-slate-600">|</span>
+            <a href="/forgot-password" class="text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200">忘记密码？</a>
+        </p>
+    </div>
+</div>
+{% endblock %}

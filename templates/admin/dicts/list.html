@@ -1,0 +1,65 @@
+{% extends "admin/_layout.html" %}
+{% from "_shared/_macros.html" import pagination, status_badge, csrf_field, delete_form, empty_row, error_banner %}
+
+{% block page_title %}数据字典{% endblock %}
+
+{% block content %}
+<div class="space-y-4">
+    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center justify-between gap-4 flex-wrap">
+        <form method="get" action="/admin/dicts" class="flex items-center gap-2 flex-wrap">
+            <input type="text" name="keyword" value="{{ keyword }}" placeholder="标识 / 名称 / 说明"
+                class="rounded-lg border border-slate-300 px-3 py-2 text-sm w-72 focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <select name="status_filter" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                <option value="">全部状态</option>
+                <option value="1" {% if status_filter == DictTypeStatus.ACTIVE %}selected{% endif %}>启用</option>
+                <option value="0" {% if status_filter == DictTypeStatus.DISABLED %}selected{% endif %}>禁用</option>
+            </select>
+            <button type="submit" class="rounded-lg bg-slate-900 text-white px-4 py-2 text-sm font-medium hover:bg-slate-700">搜索</button>
+            {% if keyword or status_filter is not none %}
+            <a href="/admin/dicts" class="rounded-lg border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50">重置</a>
+            {% endif %}
+        </form>
+        <a href="/admin/dicts/new" class="rounded-lg bg-brand-600 text-white px-4 py-2 text-sm font-semibold hover:bg-brand-700">+ 新建类型</a>
+    </div>
+
+    {{ error_banner(request.query_params.get('error')) }}
+
+    <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+        <table class="w-full text-sm">
+            <thead class="bg-slate-50 text-slate-600 text-left">
+                <tr>
+                    <th class="px-4 py-3 font-medium">ID</th>
+                    <th class="px-4 py-3 font-medium">标识</th>
+                    <th class="px-4 py-3 font-medium">名称</th>
+                    <th class="px-4 py-3 font-medium">说明</th>
+                    <th class="px-4 py-3 font-medium">状态</th>
+                    <th class="px-4 py-3 font-medium">排序</th>
+                    <th class="px-4 py-3 font-medium text-right">操作</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for t in items %}
+                <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3 text-slate-500">{{ t.id }}</td>
+                    <td class="px-4 py-3 font-mono text-slate-900">{{ t.code }}</td>
+                    <td class="px-4 py-3 font-medium text-slate-900">{{ t.name }}</td>
+                    <td class="px-4 py-3 text-slate-600">{{ t.description or '—' }}</td>
+                    <td class="px-4 py-3">{{ status_badge(t.status, {"ACTIVE": "启用", "DISABLED": "禁用"}) }}</td>
+                    <td class="px-4 py-3 text-slate-600">{{ t.sort_order }}</td>
+                    <td class="px-4 py-3 text-right space-x-2">
+                        <a href="/admin/dicts/{{ t.id }}/items" class="inline-block text-emerald-600 hover:text-emerald-800 font-medium">条目</a>
+                        <a href="/admin/dicts/{{ t.id }}/edit" class="inline-block text-brand-600 hover:text-brand-800 font-medium">编辑</a>
+                        {{ delete_form("/admin/dicts/" ~ t.id ~ "/delete", csrf_token, "确定删除类型「" ~ t.name ~ "」吗？") }}
+                    </td>
+                </tr>
+                {% else %}
+                {{ empty_row(7) }}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% set qs %}?keyword={{ keyword }}{% if status_filter is not none %}&status_filter={{ status_filter.value }}{% endif %}{% endset %}
+    {{ pagination(page, total_pages, "/admin/dicts", qs) }}
+</div>
+{% endblock %}

@@ -1,0 +1,123 @@
+# Docker Compose：支持两种工作模式。
+#
+# 默认（开发）：docker compose up -d postgres redis
+#   应用进程在宿主机跑 `uv run uvicorn ...`，便于热重载调试。
+#
+# 含 app 容器（准生产 / 集成测试）：docker compose --profile app up -d
+#   app 从 Dockerfile 构建，读取 .env + 覆盖 POSTGRES_HOST/REDIS_HOST
+#   指向容器内 service DNS。
+#
+# 首次 app 启动前：docker compose --profile app run --rm app \
+#   uv run alembic upgrade head
+
+name: admin
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: admin_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-admin}
+      POSTGRES_USER: ${POSTGRES_USER:-admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-admin_dev_password}
+      # 强制 md5 密码校验，兼容 asyncpg
+      POSTGRES_HOST_AUTH_METHOD: md5
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-admin} -d ${POSTGRES_DB:-admin}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: admin_redis
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # 应用容器：带 profile，默认不启动；明确用 --profile app 才拉起
+  app:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: admin:latest
+    container_name: admin_app
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # 容器内走 Docker 内部 DNS，而非 127.0.0.1
+      POSTGRES_HOST: postgres
+      REDIS_HOST: redis
+      APP_HOST: 0.0.0.0
+      APP_PORT: "8030"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-8030}:8030"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8030/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
+  # Taskiq worker：共用 app 镜像，入口改成 taskiq worker
+  worker:
+    profiles: [app]
+    image: admin:latest
+    container_name: admin_worker
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      POSTGRES_HOST: postgres
+      REDIS_HOST: redis
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: ["taskiq", "worker", "app.tasks:broker", "--workers", "1"]
+
+  # Taskiq scheduler：按 cron label 把定时任务入队；worker 负责真正执行。
+  # 没启动 scheduler，cleanup / 清过期 token 等周期性任务不会跑。
+  scheduler:
+    profiles: [app]
+    image: admin:latest
+    container_name: admin_scheduler
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      POSTGRES_HOST: postgres
+      REDIS_HOST: redis
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: ["taskiq", "scheduler", "app.tasks:scheduler"]
+
+volumes:
+  postgres_data:
+    name: admin_postgres_data
+  redis_data:
+    name: admin_redis_data

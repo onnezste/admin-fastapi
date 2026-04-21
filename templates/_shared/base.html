@@ -1,0 +1,30 @@
+{# 公共 HTML 外壳。所有 portal 的页面继承这一层。
+   块（block）约定：
+     - title : <title> 内容
+     - extra_head : 额外 <head> 注入（meta / preload 等）
+     - body : 主体；默认子模板会覆盖
+     - extra_body_scripts : <body> 底部追加脚本
+   - 通过 `current_theme` / `current_lang`（client portal 注入）控制 <html> class / lang
+#}
+<!DOCTYPE html>
+<html lang="{{ current_lang or 'zh-CN' }}" class="{% if current_theme == 'dark' %}dark{% endif %}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Admin{% endblock %}</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', path='dist/admin.css') }}">
+    <script defer src="{{ url_for('static', path='vendor/htmx.min.js') }}"></script>
+    {# 顺序关键：admin-components.js 必须在 alpine.min.js 之前加载，
+       这样 `alpine:init` 事件触发时它的监听器已注册，Alpine.data() 才生效。#}
+    <script defer src="{{ url_for('static', path='vendor/marked.min.js') }}"></script>
+    <script defer src="{{ url_for('static', path='js/admin-components.js') }}"></script>
+    <script defer src="{{ url_for('static', path='vendor/alpine.min.js') }}"></script>
+
+    {% block extra_head %}{% endblock %}
+</head>
+<body class="bg-slate-50 dark:bg-slate-900">
+    {% block body %}{% endblock %}
+    {% block extra_body_scripts %}{% endblock %}
+</body>
+</html>

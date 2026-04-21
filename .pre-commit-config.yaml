@@ -1,0 +1,44 @@
+# pre-commit 钩子：在每次 git commit 前自动跑 ruff + mypy + 通用卫生检查。
+# 硬性约定：通不过的提交不能进仓库。
+# 安装：uv run pre-commit install
+#
+# 设计选择：ruff/mypy 走 local hooks，复用 uv 管理的 .venv，
+# 避免 pre-commit 隔离环境重复声明依赖导致版本漂移。
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      - id: check-added-large-files
+        args: [--maxkb=500]
+        exclude: ^static/vendor/  # vendor 库（htmx / alpine / echarts）天然较大，豁免
+      - id: check-merge-conflict
+      - id: mixed-line-ending
+
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: uv run ruff check --fix
+        language: system
+        types: [python]
+        require_serial: false
+
+      - id: ruff-format
+        name: ruff format
+        entry: uv run ruff format
+        language: system
+        types: [python]
+        require_serial: false
+
+      - id: mypy
+        name: mypy
+        entry: uv run mypy src
+        language: system
+        pass_filenames: false
+        files: ^src/
+        require_serial: true

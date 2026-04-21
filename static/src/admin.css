@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+/* Tailwind v4 CSS-based配置：让扫描器能发现所有模板文件 */
+@source "../../templates/admin/**/*.html";
+@source "../../templates/client/**/*.html";
+@source "../../templates/_shared/**/*.html";
+
+/* 暗色模式：class-based，由 <html class="dark"> 开关；SSR 读 Cookie 决定首屏 */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* 自定义主题变量：统一色阶 / 圆角 / 字号 */
+@theme {
+    --color-brand-50: #eff6ff;
+    --color-brand-500: #3b82f6;
+    --color-brand-600: #2563eb;
+    --color-brand-700: #1d4ed8;
+    --font-sans: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+}
+
+/* 全局基础样式 */
+body {
+    @apply font-sans text-slate-800 antialiased;
+}
+
+/* 暗色模式下正文字色 */
+.dark body {
+    @apply text-slate-200;
+}

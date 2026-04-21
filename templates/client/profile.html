@@ -1,0 +1,111 @@
+{% extends "client/_layout.html" %}
+
+{% block page_title %}{{ t('common.profile') }}{% endblock %}
+
+{% block content %}
+{% set input_cls = "block w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500" %}
+{% set label_cls = "block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1" %}
+{% set card_cls = "bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm" %}
+{% set section_heading_cls = "text-lg font-semibold text-slate-900 dark:text-slate-100 mb-4" %}
+
+<div class="max-w-2xl mx-auto space-y-6">
+    {% if request.query_params.get('success') == 'profile' %}
+    <div class="rounded-lg bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-700 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300">{{ t('profile.success_profile') }}</div>
+    {% elif request.query_params.get('success') == 'password' %}
+    <div class="rounded-lg bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-700 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300">{{ t('profile.success_password') }}</div>
+    {% endif %}
+
+    <div class="{{ card_cls }}">
+        <h2 class="{{ section_heading_cls }}">{{ t('profile.account_info') }}</h2>
+        <dl class="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
+            <dt class="text-slate-500 dark:text-slate-400">{{ t('profile.username') }}</dt>
+            <dd class="text-slate-900 dark:text-slate-100 font-mono">{{ current_member.username or '—' }}</dd>
+            <dt class="text-slate-500 dark:text-slate-400">{{ t('profile.mobile') }}</dt>
+            <dd class="text-slate-900 dark:text-slate-100 font-mono">{{ current_member.mobile or '—' }}</dd>
+            <dt class="text-slate-500 dark:text-slate-400">{{ t('profile.email') }}</dt>
+            <dd class="text-slate-900 dark:text-slate-100">{{ current_member.email or '—' }}</dd>
+            <dt class="text-slate-500 dark:text-slate-400">{{ t('profile.points') }}</dt>
+            <dd class="text-slate-900 dark:text-slate-100 font-semibold">{{ current_member.points }}</dd>
+            <dt class="text-slate-500 dark:text-slate-400">{{ t('profile.registered_at') }}</dt>
+            <dd class="text-slate-900 dark:text-slate-100">{{ current_member.registered_at.strftime('%Y-%m-%d') }}</dd>
+        </dl>
+    </div>
+
+    <div class="{{ card_cls }}">
+        <h2 class="{{ section_heading_cls }}">{{ t('profile.edit_profile') }}</h2>
+
+        {% if form_error %}
+        <div class="mb-4 rounded-lg bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-700 px-4 py-3 text-sm text-red-700 dark:text-red-300">{{ form_error }}</div>
+        {% endif %}
+
+        <form method="post" action="/me/profile" class="space-y-4">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="{{ label_cls }}">{{ t('profile.nickname') }}</label>
+                    <input type="text" name="nickname" maxlength="64"
+                        value="{{ current_member.nickname or '' }}" class="{{ input_cls }}">
+                </div>
+                <div>
+                    <label class="{{ label_cls }}">{{ t('profile.gender') }}</label>
+                    <select name="gender" class="{{ input_cls }}">
+                        <option value="0" {% if current_member.gender == MemberGender.UNKNOWN %}selected{% endif %}>{{ t('profile.gender_unknown') }}</option>
+                        <option value="1" {% if current_member.gender == MemberGender.MALE %}selected{% endif %}>{{ t('profile.gender_male') }}</option>
+                        <option value="2" {% if current_member.gender == MemberGender.FEMALE %}selected{% endif %}>{{ t('profile.gender_female') }}</option>
+                        <option value="3" {% if current_member.gender == MemberGender.OTHER %}selected{% endif %}>{{ t('profile.gender_other') }}</option>
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label class="{{ label_cls }}">{{ t('profile.email') }}</label>
+                <input type="email" name="email" maxlength="128"
+                    value="{{ current_member.email or '' }}" class="{{ input_cls }}">
+            </div>
+            <div>
+                <label class="{{ label_cls }}">{{ t('profile.avatar_url') }}</label>
+                <input type="text" name="avatar_url" maxlength="255"
+                    value="{{ current_member.avatar_url or '' }}" class="{{ input_cls }}">
+            </div>
+            <div>
+                <label class="{{ label_cls }}">{{ t('profile.bio') }}</label>
+                <textarea name="bio" maxlength="255" rows="2" class="{{ input_cls }}">{{ current_member.bio or '' }}</textarea>
+            </div>
+            <button type="submit"
+                class="rounded-lg bg-brand-600 text-white px-5 py-2 text-sm font-semibold hover:bg-brand-700">
+                {{ t('profile.save_profile') }}
+            </button>
+        </form>
+    </div>
+
+    <div class="{{ card_cls }}">
+        <h2 class="{{ section_heading_cls }}">{{ t('profile.change_password') }}</h2>
+
+        {% if pw_error %}
+        <div class="mb-4 rounded-lg bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-700 px-4 py-3 text-sm text-red-700 dark:text-red-300">{{ pw_error }}</div>
+        {% endif %}
+
+        <form method="post" action="/me/password" class="space-y-4">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div>
+                <label class="{{ label_cls }}">{{ t('profile.old_password') }}</label>
+                <input type="password" name="old_password" required maxlength="200"
+                    class="{{ input_cls }} max-w-md font-mono">
+            </div>
+            <div>
+                <label class="{{ label_cls }}">{{ t('profile.new_password') }}</label>
+                <input type="password" name="new_password" required minlength="8" maxlength="200"
+                    class="{{ input_cls }} max-w-md font-mono">
+            </div>
+            <div>
+                <label class="{{ label_cls }}">{{ t('profile.confirm_password') }}</label>
+                <input type="password" name="confirm_password" required minlength="8" maxlength="200"
+                    class="{{ input_cls }} max-w-md font-mono">
+            </div>
+            <button type="submit"
+                class="rounded-lg bg-amber-600 text-white px-5 py-2 text-sm font-semibold hover:bg-amber-700">
+                {{ t('profile.submit_password') }}
+            </button>
+        </form>
+    </div>
+</div>
+{% endblock %}

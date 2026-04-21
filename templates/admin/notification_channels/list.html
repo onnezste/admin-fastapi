@@ -1,0 +1,109 @@
+{% extends "admin/_layout.html" %}
+
+{% block page_title %}通知通道{% endblock %}
+
+{% block content %}
+<div class="space-y-4">
+    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
+        <div>
+            <h2 class="text-lg font-semibold text-slate-900">通知通道</h2>
+            <p class="text-xs text-slate-500 mt-1">
+                配置存 DB，60s Redis 缓存；Feature Flag <code class="font-mono">notify.&lt;type&gt;</code> 可整体闸门。
+            </p>
+        </div>
+        <a href="/admin/notification-channels/new" class="rounded-lg bg-brand-600 text-white px-4 py-2 text-sm font-semibold hover:bg-brand-700">+ 新建通道</a>
+    </div>
+
+    {% if success %}
+    <div class="rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-700">{{ success }}</div>
+    {% endif %}
+    {% if error %}
+    <div class="rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">{{ error }}</div>
+    {% endif %}
+
+    <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+        <table class="w-full text-sm">
+            <thead class="bg-slate-50 text-slate-600 text-left">
+                <tr>
+                    <th class="px-4 py-3 font-medium">Code</th>
+                    <th class="px-4 py-3 font-medium">名称</th>
+                    <th class="px-4 py-3 font-medium">类型</th>
+                    <th class="px-4 py-3 font-medium">说明</th>
+                    <th class="px-4 py-3 font-medium">状态</th>
+                    <th class="px-4 py-3 font-medium text-right">操作</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for ch in items %}
+                <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3 font-mono text-slate-900">{{ ch.code }}</td>
+                    <td class="px-4 py-3">{{ ch.name }}</td>
+                    <td class="px-4 py-3">
+                        <span class="inline-flex px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-mono">{{ ch.type.value }}</span>
+                    </td>
+                    <td class="px-4 py-3 text-slate-600 text-xs">{{ ch.description or '—' }}</td>
+                    <td class="px-4 py-3">
+                        {% if ch.enabled %}
+                            <span class="inline-flex px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-medium">启用</span>
+                        {% else %}
+                            <span class="inline-flex px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-medium">禁用</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-3 text-right space-x-2">
+                        <form method="post" action="/admin/notification-channels/{{ ch.id }}/toggle" class="inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <button type="submit" class="inline-block {% if ch.enabled %}text-slate-600 hover:text-slate-900{% else %}text-emerald-600 hover:text-emerald-800{% endif %} font-medium">
+                                {% if ch.enabled %}关闭{% else %}开启{% endif %}
+                            </button>
+                        </form>
+                        <form method="post" action="/admin/notification-channels/{{ ch.id }}/test" class="inline"
+                            onsubmit="return promptTestTo(this, '{{ ch.type.value }}');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <input type="hidden" name="test_to" value="">
+                            <button type="submit" class="inline-block text-amber-600 hover:text-amber-800 font-medium">测试</button>
+                        </form>
+                        <a href="/admin/notification-channels/{{ ch.id }}/edit" class="inline-block text-brand-600 hover:text-brand-800 font-medium">编辑</a>
+                        <form method="post" action="/admin/notification-channels/{{ ch.id }}/delete" class="inline"
+                            onsubmit="return confirm('软删通道「{{ ch.code }}」？');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <button type="submit" class="text-red-600 hover:text-red-800 font-medium">删除</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="px-4 py-10 text-center text-slate-400">暂无通道，点右上角新建。</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="text-xs text-slate-500">
+        提示：点击"测试"时会按通道类型要求临时收件地址：<br>
+        · EMAIL_* → 收件邮箱；&nbsp; WHATSAPP → E.164 手机号（如 +8613800138000）；&nbsp; TELEGRAM / WEBHOOK → 直接投递，无需填写。
+    </div>
+</div>
+
+<script>
+function promptTestTo(form, channelType) {
+    if (!confirm('向该通道发一条测试通知？')) return false;
+    const t = (channelType || '').toLowerCase();
+    let hint = '';
+    let needTo = false;
+    if (t === 'email_smtp' || t === 'email_resend') {
+        hint = '请输入收件邮箱：';
+        needTo = true;
+    } else if (t === 'whatsapp') {
+        hint = '请输入收件手机号（E.164 格式，如 +8613800138000）：';
+        needTo = true;
+    }
+    if (needTo) {
+        const to = window.prompt(hint, '');
+        if (to === null) return false;   // 用户取消
+        const trimmed = (to || '').trim();
+        if (!trimmed) { alert('收件地址不能为空'); return false; }
+        form.querySelector('input[name="test_to"]').value = trimmed;
+    }
+    return true;
+}
+</script>
+{% endblock %}

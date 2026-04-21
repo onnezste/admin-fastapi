@@ -1,0 +1,62 @@
+{% extends "admin/_layout.html" %}
+
+{% block page_title %}Feature Flags{% endblock %}
+
+{% block content %}
+<div class="space-y-4">
+    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
+        <div>
+            <h2 class="text-lg font-semibold text-slate-900">Feature Flags</h2>
+            <p class="text-xs text-slate-500 mt-1">全局开关 + 百分比灰度；改动后 Redis 缓存 60s 内生效</p>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+        <table class="w-full text-sm">
+            <thead class="bg-slate-50 text-slate-600 text-left">
+                <tr>
+                    <th class="px-4 py-3 font-medium">标识</th>
+                    <th class="px-4 py-3 font-medium">名称</th>
+                    <th class="px-4 py-3 font-medium">说明</th>
+                    <th class="px-4 py-3 font-medium">状态</th>
+                    <th class="px-4 py-3 font-medium">灰度</th>
+                    <th class="px-4 py-3 font-medium text-right">操作</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for flag in items %}
+                <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3 font-mono text-slate-900">{{ flag.code }}</td>
+                    <td class="px-4 py-3 text-slate-900">{{ flag.name }}</td>
+                    <td class="px-4 py-3 text-slate-600 text-xs">{{ flag.description or '—' }}</td>
+                    <td class="px-4 py-3">
+                        {% if flag.enabled %}
+                            <span class="inline-flex px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-medium">启用</span>
+                        {% else %}
+                            <span class="inline-flex px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-medium">禁用</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-3 text-slate-600">{{ flag.rollout_percent }}%</td>
+                    <td class="px-4 py-3 text-right space-x-2">
+                        <form method="post" action="/admin/feature-flags/{{ flag.id }}/toggle" class="inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <button type="submit"
+                                class="inline-block {% if flag.enabled %}text-slate-600 hover:text-slate-900{% else %}text-emerald-600 hover:text-emerald-800{% endif %} font-medium">
+                                {% if flag.enabled %}关闭{% else %}开启{% endif %}
+                            </button>
+                        </form>
+                        <a href="/admin/feature-flags/{{ flag.id }}/edit" class="inline-block text-brand-600 hover:text-brand-800 font-medium">编辑</a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="px-4 py-10 text-center text-slate-400">暂无数据（跑 make seed 初始化）</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="text-xs text-slate-500">
+        添加新 flag：在 <code class="font-mono">scripts/seed.py</code> 的 FEATURE_FLAG_BLUEPRINT 加一条，或 <code class="font-mono">INSERT INTO feature_flags ...</code>。
+    </div>
+</div>
+{% endblock %}

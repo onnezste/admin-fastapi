@@ -1,0 +1,178 @@
+[project]
+name = "admin"
+version = "3.0.0"
+description = "FastAPI + LayUI 管理后台的现代化重写版（HTMX + Alpine + SSR + RBAC）"
+requires-python = ">=3.13"
+license = { text = "MIT" }
+authors = [{ name = "liujack" }]
+
+# 运行时依赖。每加一条都要能说出：在哪里用、为什么不能自己写。
+# Phase 1 只包含脚手架 + 基础设施所需；后续模块按需增补。
+dependencies = [
+    # Web 框架与 ASGI
+    "fastapi>=0.130",
+    "uvicorn[standard]>=0.32",
+    "python-multipart>=0.0.12",          # 表单与文件上传解析
+    # 配置
+    "pydantic[email]>=2.10",
+    "pydantic-settings>=2.6",
+    # 数据库
+    "sqlmodel>=0.0.22",                  # ORM + Pydantic 合一
+    "sqlalchemy[asyncio]>=2.0.36",       # SQLModel 依赖它，显式声明以启用 async
+    "asyncpg>=0.29",                     # PostgreSQL 异步驱动
+    "alembic>=1.14",                     # 迁移
+    # 缓存/会话
+    "redis[hiredis]>=5.2",
+    # 模板
+    "jinja2>=3.1.4",
+    # 日志
+    "structlog>=24.4",
+    # 密码哈希 + JWT
+    "passlib[argon2]>=1.7.4",           # 密码哈希；argon2id 为现代推荐算法
+    "argon2-cffi>=23.1",                # passlib argon2 后端 C 实现
+    "pyjwt>=2.10",                      # JWT 签发/校验；选此而非 authlib 是因为只需要 JWT 功能
+    # RBAC 鉴权
+    "casbin>=1.36",                     # 策略引擎；rbac 模型 + 强制器
+    "casbin-async-sqlalchemy-adapter>=1.17",  # 异步 SQLAlchemy 后端，policy 存 casbin_rule 表
+    # 异步任务队列：用于发邮件 / 报表 / 定时任务等非 request-path 工作
+    "taskiq>=0.11",
+    "taskiq-redis>=1.0",
+    # 邮件：aiosmtplib 纯异步实现；仅 mail_backend=smtp 时真正调用
+    "aiosmtplib>=3.0",
+    # 对象存储：aioboto3 封装 S3/MinIO/R2，用于 upload_backend=s3 时；
+    # upload_backend=local 不会 import，本地部署零额外开销
+    "aioboto3>=13.0",
+    # HTTP 客户端：OAuth provider 调用第三方 token / userinfo 接口
+    # （测试也用，但 runtime 同样需要；放主依赖而不是 dev extras）
+    "httpx>=0.28",
+    # 图片处理：缩略图 / 格式转换 / EXIF 自动旋转；头像等图片上传时自动压缩
+    "pillow>=11.0",
+    # Excel 读写：管理员批量导入 / 导出 .xlsx；纯 Python、无 C 扩展
+    "openpyxl>=3.1",
+    # 可观测性
+    "prometheus-fastapi-instrumentator>=7.0",  # RED 指标 + /metrics 端点
+    "sentry-sdk[fastapi]>=2.18",        # 异常采集；未配 DSN 时空转无副作用
+    # OpenTelemetry：分布式追踪；未配 OTEL_EXPORTER_OTLP_ENDPOINT 时无副作用
+    "opentelemetry-api>=1.29",
+    "opentelemetry-sdk>=1.29",
+    "opentelemetry-instrumentation-fastapi>=0.50b0",
+    "opentelemetry-instrumentation-sqlalchemy>=0.50b0",
+    "opentelemetry-instrumentation-redis>=0.50b0",
+    "opentelemetry-exporter-otlp-proto-grpc>=1.29",
+]
+
+[project.optional-dependencies]
+dev = [
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "pytest-cov>=6.0",
+    "testcontainers[postgres]>=4.8",
+    "pre-commit>=4.0",
+    "types-passlib>=1.7",
+    "pip-audit>=2.7",
+    "polyfactory>=2.18",
+    # faker：演示数据生成（polyfactory 也依赖；scripts/seed_demo.py 直接用）
+    "faker>=30.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/app"]
+
+# ---- Ruff：lint + format，替代 flake8 + black + isort ----
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+# 精选规则集：够严格又不至于把开发体验搞崩
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes（F401 未使用 import、F841 未使用变量 —— 硬性约定要求）
+    "I",        # isort
+    "N",        # pep8-naming
+    "B",        # flake8-bugbear
+    "UP",       # pyupgrade（强制现代语法，比如 X | Y 代替 Union[X, Y]）
+    "ASYNC",    # flake8-async（禁止 async 里调 sync 阻塞 I/O）
+    "S",        # bandit（基础安全扫描）
+    "RUF",      # Ruff 自家
+    "SIM",      # flake8-simplify（简化冗余写法）
+    "PL",       # pylint 精简集
+    "ERA",      # eradicate（禁止注释掉的旧代码 —— 硬性约定要求）
+    "T20",      # flake8-print（禁 print —— 硬性约定要求）
+]
+ignore = [
+    "S101",     # assert 在测试里必须用
+    "PLR0913",  # too-many-arguments，FastAPI 路由参数多正常
+    "PLR2004",  # magic-value-comparison，过于严苛
+    "RUF001",   # 全角字符串字面量（中文项目必须允许，，。：；等）
+    "RUF002",   # 全角文档注释标点（同上，中文 docstring 必用）
+    "RUF003",   # 全角注释标点（同上）
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "PLR"]
+"alembic/**" = ["ERA", "I"]
+"scripts/**" = ["T20", "E402", "S311"]  # CLI 脚本允许 print / sys.path 注入 import / 非加密 random（演示数据够用）
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+# ---- mypy：类型检查 ----
+[tool.mypy]
+python_version = "3.13"
+strict = true
+plugins = ["pydantic.mypy"]
+mypy_path = "src"
+exclude = ["alembic/versions/"]
+
+[[tool.mypy.overrides]]
+module = "tests.*"
+disallow_untyped_defs = false
+
+[[tool.mypy.overrides]]
+module = ["casbin", "casbin.*", "casbin_async_sqlalchemy_adapter", "casbin_async_sqlalchemy_adapter.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["aioboto3", "aioboto3.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["openpyxl", "openpyxl.*"]
+ignore_missing_imports = true
+
+# ---- pytest ----
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+addopts = [
+    "-ra",
+    "--strict-markers",
+    "--cov=src/app",
+    "--cov-report=term-missing",
+    "--cov-report=html:htmlcov",
+]
+
+[tool.coverage.run]
+source = ["src/app"]
+branch = true
+
+[tool.coverage.report]
+# 覆盖率阈值：CI 会跑 `pytest --cov-fail-under=60`，低于这个就红
+# 本地 `make test` 不强求，便于 WIP 调试；`make check` 等价 CI
+fail_under = 60
+exclude_lines = [
+    "pragma: no cover",
+    "raise NotImplementedError",
+    "if TYPE_CHECKING:",
+]

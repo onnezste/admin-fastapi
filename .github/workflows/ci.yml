@@ -1,0 +1,147 @@
+# CI 流水线：push / PR 触发；四个独立 job 尽量并行。
+#
+# 硬性约定：lint / type / test / docker-build 全绿才能合并。
+# 为避免重复装依赖，所有 Python job 共用 uv 缓存（~/.cache/uv）。
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # 固定 uv 与 Python 版本，避免环境漂移
+  UV_VERSION: "0.5.11"
+  PYTHON_VERSION: "3.13"
+
+jobs:
+  lint:
+    name: Lint (ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+      - name: 安装依赖（含 dev）
+        run: uv sync --frozen --extra dev
+      - name: ruff check
+        run: uv run ruff check src tests
+      - name: ruff format 检查
+        run: uv run ruff format --check src tests
+
+  typecheck:
+    name: Type check (mypy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+      - name: 安装依赖（含 dev）
+        run: uv sync --frozen --extra dev
+      - name: mypy
+        run: uv run mypy src
+
+  audit:
+    name: Dependency audit (pip-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+      - name: 安装依赖（含 dev）
+        run: uv sync --frozen --extra dev
+      - name: pip-audit（跳过本地项目自身）
+        run: uv run pip-audit --skip-editable --strict
+
+  test:
+    name: Test (pytest)
+    runs-on: ubuntu-latest
+    # 测试需要真实 PG + Redis；用 service containers 启动
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: admin_test
+          POSTGRES_USER: admin
+          POSTGRES_PASSWORD: admin_test_password
+          POSTGRES_HOST_AUTH_METHOD: md5
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U admin -d admin_test"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=10
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=10
+    env:
+      # 指向 service container；测试共用一套配置
+      APP_SECRET_KEY: ci-test-secret-key-not-for-production
+      APP_ENV: development
+      APP_DEBUG: "false"
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: admin_test
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin_test_password
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: "6379"
+      REDIS_DB: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+      - name: 安装依赖（含 dev）
+        run: uv sync --frozen --extra dev
+      - name: Alembic 建 schema
+        run: uv run alembic upgrade head
+      - name: pytest（coverage 阈值 60% 由 pyproject.toml 的 fail_under 强制）
+        run: uv run pytest
+      - name: 上传覆盖率 HTML（失败时便于排查）
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-html
+          path: htmlcov/
+          retention-days: 7
+
+  docker-build:
+    name: Docker build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: 构建镜像（不推送）
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          push: false
+          tags: admin:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

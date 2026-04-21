@@ -1,0 +1,63 @@
+{% extends "admin/_layout.html" %}
+
+{% block page_title %}编辑 Feature Flag{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl">
+    <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+        <h3 class="text-lg font-semibold text-slate-900 mb-2">编辑「{{ flag.name }}」</h3>
+        <p class="font-mono text-xs text-slate-500 mb-6">{{ flag.code }}</p>
+
+        {% if error %}
+        <div class="mb-4 rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">{{ error }}</div>
+        {% endif %}
+
+        <form method="post" action="/admin/feature-flags/{{ flag.id }}/edit" class="space-y-5">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">显示名 <span class="text-red-500">*</span></label>
+                <input type="text" name="name" required minlength="1" maxlength="64"
+                    value="{{ flag.name }}"
+                    class="block w-full rounded-lg border border-slate-300 px-3 py-2
+                           focus:outline-none focus:ring-2 focus:ring-brand-500">
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">说明</label>
+                <textarea name="description" maxlength="255" rows="2"
+                    class="block w-full rounded-lg border border-slate-300 px-3 py-2
+                           focus:outline-none focus:ring-2 focus:ring-brand-500">{{ flag.description or '' }}</textarea>
+                <p class="text-xs text-slate-500 mt-1">描述"开了之后用户感知是什么"，方便运营判断</p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="flex items-center gap-2 pt-6">
+                        <input type="checkbox" name="enabled" value="on"
+                            {% if flag.enabled %}checked{% endif %}
+                            class="rounded border-slate-300 text-brand-600 focus:ring-brand-500">
+                        <span class="text-sm font-medium text-slate-700">总开关 enabled</span>
+                    </label>
+                    <p class="text-xs text-slate-500 mt-1">关闭时无视灰度百分比</p>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">灰度百分比 (0-100)</label>
+                    <input type="number" name="rollout_percent" min="0" max="100"
+                        value="{{ flag.rollout_percent }}"
+                        class="block w-full rounded-lg border border-slate-300 px-3 py-2">
+                    <p class="text-xs text-slate-500 mt-1">按主体 ID 稳定分桶；100 = 全量</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3 pt-4 border-t border-slate-200">
+                <button type="submit"
+                    class="rounded-lg bg-brand-600 text-white px-5 py-2 text-sm font-semibold hover:bg-brand-700">
+                    保存修改
+                </button>
+                <a href="/admin/feature-flags" class="rounded-lg border border-slate-300 px-5 py-2 text-sm hover:bg-slate-50">返回</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

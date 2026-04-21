@@ -1,0 +1,154 @@
+{% extends "client/_layout.html" %}
+
+{% block page_title %}{{ t('common.register') }}{% endblock %}
+
+{% block content %}
+<div class="max-w-md mx-auto mt-8">
+    <div class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-8 shadow-sm">
+        <h1 class="text-2xl font-bold text-slate-900 dark:text-slate-100 mb-2">{{ t('register.title') }}</h1>
+        <p class="text-sm text-slate-500 dark:text-slate-400 mb-6">{{ t('register.subtitle') }}</p>
+
+        {% if error %}
+        <div class="mb-4 rounded-lg bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-700 px-4 py-3 text-sm text-red-700 dark:text-red-300">{{ error }}</div>
+        {% endif %}
+
+        {% set input_cls = "block w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500" %}
+        {% set label_cls = "block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1" %}
+
+        <form method="post" action="/register" class="space-y-5"
+              x-data='registerForm({ initialEmail: {{ (form.email or "") | tojson }} })'>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="next" value="{{ next }}">
+
+            {# 邮箱 + 发送验证码 按钮 #}
+            <div>
+                <label class="{{ label_cls }}">邮箱 <span class="text-red-500">*</span></label>
+                <div class="flex gap-2">
+                    <input type="email" name="email" x-model="email" required maxlength="128"
+                        class="{{ input_cls }}">
+                    <button type="button" @click="sendCode()" :disabled="cooldown > 0 || sending"
+                        class="whitespace-nowrap rounded-lg border border-brand-500 text-brand-600 dark:text-brand-400 px-4 py-2 text-sm font-medium hover:bg-brand-50 dark:hover:bg-brand-900/20 disabled:opacity-50 disabled:cursor-not-allowed">
+                        <span x-show="cooldown === 0 && !sending">发送验证码</span>
+                        <span x-show="sending">发送中…</span>
+                        <span x-show="cooldown > 0" x-text="cooldown + 's 后重发'"></span>
+                    </button>
+                </div>
+                <p x-show="hint" x-text="hint" class="text-xs mt-1" :class="hintError ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'"></p>
+            </div>
+
+            <div>
+                <label class="{{ label_cls }}">邮箱验证码 <span class="text-red-500">*</span></label>
+                <input type="text" name="code" required maxlength="6" minlength="6" inputmode="numeric" pattern="[0-9]{6}"
+                    placeholder="6 位数字验证码"
+                    class="{{ input_cls }} font-mono tracking-[0.3em]">
+            </div>
+
+            <div>
+                <label class="{{ label_cls }}">{{ t('register.username_label') }}</label>
+                <input type="text" name="username" maxlength="32"
+                    value="{{ form.username or '' }}" pattern="[A-Za-z0-9_]{3,32}"
+                    class="{{ input_cls }} font-mono">
+            </div>
+            <div>
+                <label class="{{ label_cls }}">{{ t('register.mobile_label') }}</label>
+                <input type="text" name="mobile" maxlength="20"
+                    value="{{ form.mobile or '' }}"
+                    class="{{ input_cls }} font-mono">
+            </div>
+            <div>
+                <label class="{{ label_cls }}">{{ t('register.nickname_label') }}</label>
+                <input type="text" name="nickname" maxlength="64"
+                    value="{{ form.nickname or '' }}"
+                    class="{{ input_cls }}">
+            </div>
+            <div>
+                <label class="{{ label_cls }}">{{ t('register.password_label') }} <span class="text-red-500">*</span></label>
+                <input type="password" name="password" required minlength="8" maxlength="200"
+                    class="{{ input_cls }} font-mono">
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">{{ t('register.password_hint') }}</p>
+            </div>
+            <div>
+                <label class="{{ label_cls }}">{{ t('register.confirm_password_label') }} <span class="text-red-500">*</span></label>
+                <input type="password" name="confirm_password" required minlength="8" maxlength="200"
+                    class="{{ input_cls }} font-mono">
+            </div>
+            <button type="submit"
+                class="w-full rounded-lg bg-brand-600 text-white px-5 py-2.5 text-sm font-semibold hover:bg-brand-700">
+                {{ t('register.submit') }}
+            </button>
+        </form>
+
+        <p class="mt-6 text-center text-sm text-slate-600 dark:text-slate-400">
+            {{ t('register.has_account') }}<a href="/login?next={{ next }}" class="text-brand-600 dark:text-brand-400 hover:text-brand-800 dark:hover:text-brand-300 font-medium">{{ t('register.to_login') }}</a>
+        </p>
+    </div>
+</div>
+
+<script>
+document.addEventListener("alpine:init", () => {
+    Alpine.data("registerForm", ({ initialEmail = "" } = {}) => ({
+        email: initialEmail,
+        cooldown: 0,
+        sending: false,
+        hint: "",
+        hintError: false,
+        _timer: null,
+
+        async sendCode() {
+            if (this.cooldown > 0 || this.sending) return;
+            const email = (this.email || "").trim();
+            if (!email || !email.includes("@")) {
+                this.hint = "请先填写邮箱";
+                this.hintError = true;
+                return;
+            }
+            this.sending = true;
+            this.hint = "";
+            try {
+                // 用 urlencoded：CSRF middleware 只解析 urlencoded body 里的 csrf_token，
+                // multipart 必须靠 X-CSRF-Token header（这里两条都带，双保险）。
+                const body = new URLSearchParams({
+                    email: email,
+                    csrf_token: "{{ csrf_token }}",
+                });
+                const res = await fetch("/register/send-code", {
+                    method: "POST",
+                    body: body,
+                    credentials: "same-origin",
+                    headers: {
+                        "Content-Type": "application/x-www-form-urlencoded",
+                        "X-CSRF-Token": "{{ csrf_token }}",
+                    },
+                });
+                const data = await res.json().catch(() => ({}));
+                this.hint = data.detail || (res.ok ? "验证码已发送" : "发送失败，请稍后重试");
+                this.hintError = !res.ok;
+                if (res.ok) {
+                    this._startCooldown(60);
+                } else if (data.retry_after) {
+                    this._startCooldown(parseInt(data.retry_after, 10) || 60);
+                }
+            } catch (_e) {
+                this.hint = "网络错误，请稍后重试";
+                this.hintError = true;
+            } finally {
+                this.sending = false;
+            }
+        },
+
+        _startCooldown(seconds) {
+            this.cooldown = seconds;
+            if (this._timer) clearInterval(this._timer);
+            this._timer = setInterval(() => {
+                this.cooldown -= 1;
+                if (this.cooldown <= 0) {
+                    clearInterval(this._timer);
+                    this._timer = null;
+                    this.cooldown = 0;
+                }
+            }, 1000);
+        },
+    }));
+});
+</script>
+{% endblock %}

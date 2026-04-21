@@ -1,0 +1,71 @@
+{% extends "admin/_layout.html" %}
+
+{% block page_title %}站内信{% endblock %}
+
+{% block content %}
+<div class="space-y-4">
+    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center justify-between gap-4 flex-wrap">
+        <form method="get" action="/admin/messages" class="flex items-center gap-2">
+            <input type="text" name="keyword" value="{{ keyword }}" placeholder="标题关键词"
+                class="rounded-lg border border-slate-300 px-3 py-2 text-sm w-60 focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <input type="number" name="recipient_id" value="{{ recipient_id or '' }}" placeholder="收件人会员 ID"
+                class="rounded-lg border border-slate-300 px-3 py-2 text-sm w-44 focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <button type="submit" class="rounded-lg bg-slate-900 text-white px-4 py-2 text-sm font-medium hover:bg-slate-700">搜索</button>
+        </form>
+        <a href="/admin/messages/new" class="rounded-lg bg-brand-600 text-white px-4 py-2 text-sm font-semibold hover:bg-brand-700">+ 发消息</a>
+    </div>
+
+    <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+        <table class="w-full text-sm">
+            <thead class="bg-slate-50 text-slate-600 text-left">
+                <tr>
+                    <th class="px-4 py-3 font-medium">ID</th>
+                    <th class="px-4 py-3 font-medium">收件人</th>
+                    <th class="px-4 py-3 font-medium">级别</th>
+                    <th class="px-4 py-3 font-medium">标题</th>
+                    <th class="px-4 py-3 font-medium">已读</th>
+                    <th class="px-4 py-3 font-medium">发送时间</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for m in items %}
+                <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3 text-slate-500">{{ m.id }}</td>
+                    <td class="px-4 py-3">
+                        {% if m.broadcast %}
+                        <span class="inline-flex px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-xs font-medium">广播</span>
+                        {% else %}
+                        会员 #{{ m.recipient_id }}
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-3">
+                        {% set palette = {'info':'bg-blue-50 text-blue-700','success':'bg-emerald-50 text-emerald-700','warning':'bg-amber-50 text-amber-700','error':'bg-red-50 text-red-700'} %}
+                        <span class="inline-flex px-2 py-0.5 rounded-full {{ palette.get(m.level.value, 'bg-slate-100 text-slate-600') }} text-xs font-medium">{{ m.level.value }}</span>
+                    </td>
+                    <td class="px-4 py-3 font-medium text-slate-900 max-w-[360px] truncate">{{ m.title }}</td>
+                    <td class="px-4 py-3 text-xs text-slate-500">
+                        {% if m.broadcast %}—
+                        {% elif m.read_at %}
+                        <span class="text-emerald-600">{{ m.read_at.strftime('%Y-%m-%d %H:%M') }}</span>
+                        {% else %}<span class="text-slate-400">未读</span>{% endif %}
+                    </td>
+                    <td class="px-4 py-3 text-slate-500 text-xs">{{ m.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="px-4 py-10 text-center text-slate-400">暂无数据</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if total_pages > 1 %}
+    <div class="flex items-center justify-between text-sm text-slate-600">
+        <span>共 {{ total }} 条，第 {{ page }} / {{ total_pages }} 页</span>
+        <div class="flex items-center gap-2">
+            {% if page > 1 %}<a href="/admin/messages?page={{ page - 1 }}" class="rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50">上一页</a>{% endif %}
+            {% if page < total_pages %}<a href="/admin/messages?page={{ page + 1 }}" class="rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50">下一页</a>{% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,130 @@
+{% extends "admin/_layout.html" %}
+
+{% block page_title %}仪表盘{% endblock %}
+
+{% block extra_head %}
+<script defer src="{{ url_for('static', path='vendor/echarts.min.js') }}"></script>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    {# 欢迎卡 #}
+    <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+        <h3 class="text-lg font-semibold text-slate-900">欢迎回来，{{ current_user.real_name or current_user.username }}</h3>
+        <p class="mt-1 text-sm text-slate-500">以下是系统当前概览 · {{ trend_labels[0] }} 至 {{ trend_labels[-1] }}</p>
+    </div>
+
+    {# 四张统计卡片 #}
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+            <div class="text-sm text-slate-500">用户总数</div>
+            <div class="mt-2 text-3xl font-bold text-slate-900">{{ stats.user_count }}</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+            <div class="text-sm text-slate-500">角色总数</div>
+            <div class="mt-2 text-3xl font-bold text-slate-900">{{ stats.role_count }}</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+            <div class="text-sm text-slate-500">菜单节点</div>
+            <div class="mt-2 text-3xl font-bold text-slate-900">{{ stats.menu_count }}</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+            <div class="text-sm text-slate-500">已发布公告</div>
+            <div class="mt-2 text-3xl font-bold text-slate-900">{{ stats.notice_count }}</div>
+        </div>
+    </div>
+
+    {# 图表区：登录趋势 + 状态分布 #}
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+            <h4 class="text-sm font-semibold text-slate-700 mb-3">最近 7 天登录分布</h4>
+            <div id="trend-chart" style="height: 280px;"></div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+            <h4 class="text-sm font-semibold text-slate-700 mb-3">用户状态分布</h4>
+            <div id="status-chart" style="height: 280px;"></div>
+        </div>
+    </div>
+
+    {# 最新公告 #}
+    <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+            <h4 class="text-sm font-semibold text-slate-700">最新公告</h4>
+            <a href="/admin/notices" class="text-xs text-brand-600 hover:text-brand-800">查看全部 →</a>
+        </div>
+        {% if latest_notices %}
+        <ul class="divide-y divide-slate-100">
+            {% for n in latest_notices %}
+            <li class="py-3 flex items-start justify-between gap-4">
+                <div class="flex-1 min-w-0">
+                    <div class="font-medium text-slate-900 truncate">{{ n.title }}</div>
+                    {% if n.summary %}
+                    <div class="text-xs text-slate-500 mt-0.5 truncate">{{ n.summary }}</div>
+                    {% endif %}
+                </div>
+                <div class="text-xs text-slate-400 whitespace-nowrap">
+                    {% if n.publish_at %}{{ n.publish_at.strftime('%Y-%m-%d %H:%M') }}
+                    {% else %}{{ n.created_at.strftime('%Y-%m-%d') }}{% endif %}
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <div class="py-8 text-center text-sm text-slate-400">暂无已发布公告</div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+    // ECharts 需等到 DOM 就绪 + vendor script defer 完成
+    document.addEventListener("DOMContentLoaded", () => {
+        // 登录趋势：柱状
+        const trendLabels = {{ trend_labels | tojson }};
+        const trendCounts = {{ trend_counts | tojson }};
+        echarts.init(document.getElementById("trend-chart")).setOption({
+            grid: { left: 40, right: 20, top: 20, bottom: 30 },
+            tooltip: { trigger: "axis" },
+            xAxis: {
+                type: "category",
+                data: trendLabels,
+                axisLine: { lineStyle: { color: "#cbd5e1" } },
+                axisLabel: { color: "#64748b" }
+            },
+            yAxis: {
+                type: "value",
+                minInterval: 1,
+                axisLine: { show: false },
+                splitLine: { lineStyle: { color: "#e2e8f0" } },
+                axisLabel: { color: "#64748b" }
+            },
+            series: [{
+                type: "bar",
+                data: trendCounts,
+                itemStyle: { color: "#3b82f6", borderRadius: [6, 6, 0, 0] },
+                barWidth: "48%"
+            }]
+        });
+
+        // 状态分布：饼图
+        const pieData = {{ status_pie | tojson }};
+        echarts.init(document.getElementById("status-chart")).setOption({
+            tooltip: { trigger: "item", formatter: "{b}: {c} ({d}%)" },
+            legend: { bottom: 0, textStyle: { color: "#64748b" } },
+            series: [{
+                type: "pie",
+                radius: ["45%", "70%"],
+                center: ["50%", "45%"],
+                avoidLabelOverlap: false,
+                label: { show: false },
+                itemStyle: {
+                    borderRadius: 4,
+                    borderColor: "#fff",
+                    borderWidth: 2
+                },
+                data: pieData,
+                color: ["#10b981", "#94a3b8", "#f59e0b"]  // active / disabled / locked
+            }]
+        });
+    });
+</script>
+{% endblock %}

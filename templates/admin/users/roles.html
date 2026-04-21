@@ -1,0 +1,60 @@
+{% extends "admin/_layout.html" %}
+
+{% block page_title %}授权 · {{ user.username }}{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl">
+    <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+        <h3 class="text-lg font-semibold text-slate-900 mb-2">
+            为「{{ user.real_name or user.username }}」分配角色
+        </h3>
+        <p class="text-sm text-slate-500 mb-6">
+            勾选即拥有，取消即撤销；保存后 Casbin 策略会立即重建，新权限即时生效。
+        </p>
+
+        {% if request.query_params.get('error') %}
+        <div class="mb-4 rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
+            {{ request.query_params.get('error') }}
+        </div>
+        {% endif %}
+
+        <form method="post" action="/admin/users/{{ user.id }}/roles" class="space-y-4">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div class="border border-slate-200 rounded-lg divide-y divide-slate-100">
+                {% for r in all_roles %}
+                <label class="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 cursor-pointer">
+                    <input type="checkbox" name="role_ids" value="{{ r.id }}"
+                        {% if r.id in assigned_ids %}checked{% endif %}
+                        class="mt-0.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500">
+                    <div class="flex-1">
+                        <div class="font-medium text-slate-900">
+                            {{ r.name }}
+                            <span class="ml-2 text-xs text-slate-500 font-mono">{{ r.code }}</span>
+                            {% if r.code == "superadmin" %}
+                                <span class="ml-1 inline-flex px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[11px]">内置</span>
+                            {% endif %}
+                        </div>
+                        {% if r.description %}
+                        <div class="text-xs text-slate-500 mt-0.5">{{ r.description }}</div>
+                        {% endif %}
+                    </div>
+                </label>
+                {% else %}
+                <div class="px-4 py-10 text-center text-slate-400 text-sm">暂无可用角色</div>
+                {% endfor %}
+            </div>
+
+            <div class="flex items-center gap-3 pt-4 border-t border-slate-200">
+                <button type="submit"
+                    class="rounded-lg bg-brand-600 text-white px-5 py-2 text-sm font-semibold hover:bg-brand-700">
+                    保存授权
+                </button>
+                <a href="/admin/users"
+                    class="rounded-lg border border-slate-300 px-5 py-2 text-sm hover:bg-slate-50">
+                    返回
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

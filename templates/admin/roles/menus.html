@@ -1,0 +1,79 @@
+{% extends "admin/_layout.html" %}
+
+{% block page_title %}授权 · {{ role.name }}{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl">
+    <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+        <h3 class="text-lg font-semibold text-slate-900 mb-2">
+            为角色「{{ role.name }}」分配菜单权限
+        </h3>
+        <p class="text-sm text-slate-500 mb-6">
+            勾选即授予，取消即撤销；保存后 Casbin 策略立即重建。
+            {% if role.code == "superadmin" %}
+            <br><span class="text-amber-700">注：超级管理员角色拥有通配权限，此处勾选仅影响菜单树展示。</span>
+            {% endif %}
+        </p>
+
+        {% if request.query_params.get('error') %}
+        <div class="mb-4 rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
+            {{ request.query_params.get('error') }}
+        </div>
+        {% endif %}
+
+        <form method="post" action="/admin/roles/{{ role.id }}/menus" class="space-y-4"
+              x-data="{
+                  toggleAll(checked) {
+                      this.$refs.tree.querySelectorAll('input[type=checkbox]').forEach(cb =>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}"> cb.checked = checked);
+                  }
+              }">
+            <div class="flex items-center gap-3 text-sm">
+                <button type="button" @click="toggleAll(true)"
+                    class="rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50">
+                    全选
+                </button>
+                <button type="button" @click="toggleAll(false)"
+                    class="rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50">
+                    全不选
+                </button>
+                <span class="text-slate-400">共 {{ indented_menus|length }} 个节点</span>
+            </div>
+
+            <div x-ref="tree" class="border border-slate-200 rounded-lg divide-y divide-slate-100 max-h-[60vh] overflow-y-auto">
+                {% for m, depth in indented_menus %}
+                <label class="flex items-start gap-3 px-4 py-2 hover:bg-slate-50 cursor-pointer"
+                       style="padding-left: {{ 16 + depth * 20 }}px">
+                    <input type="checkbox" name="menu_ids" value="{{ m.id }}"
+                        {% if m.id in assigned_ids %}checked{% endif %}
+                        class="mt-0.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500">
+                    <div class="flex-1 flex items-center gap-2">
+                        {% if depth > 0 %}<span class="text-slate-300">└</span>{% endif %}
+                        <span class="font-medium text-slate-900">{{ m.name }}</span>
+                        <span class="text-xs text-slate-500 font-mono">{{ m.code }}</span>
+                        {% if m.type.name == "DIRECTORY" %}
+                            <span class="inline-flex px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px]">目录</span>
+                        {% elif m.type.name == "BUTTON" %}
+                            <span class="inline-flex px-1.5 py-0.5 rounded bg-violet-50 text-violet-700 text-[10px]">按钮</span>
+                        {% endif %}
+                    </div>
+                </label>
+                {% else %}
+                <div class="px-4 py-10 text-center text-slate-400 text-sm">暂无菜单节点</div>
+                {% endfor %}
+            </div>
+
+            <div class="flex items-center gap-3 pt-4 border-t border-slate-200">
+                <button type="submit"
+                    class="rounded-lg bg-brand-600 text-white px-5 py-2 text-sm font-semibold hover:bg-brand-700">
+                    保存授权
+                </button>
+                <a href="/admin/roles"
+                    class="rounded-lg border border-slate-300 px-5 py-2 text-sm hover:bg-slate-50">
+                    返回
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

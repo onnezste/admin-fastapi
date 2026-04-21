@@ -1,0 +1,18 @@
+{% extends "_base.html" %}
+{% block subject %}{{ site_name }} 注册验证码{% endblock %}
+
+{% block content %}
+<p>您好，</p>
+<p>您正在注册 <strong>{{ site_name }}</strong> 会员账号，请在注册页面输入以下验证码完成验证：</p>
+
+<div style="margin:28px 0; text-align:center;">
+    <div style="display:inline-block; padding:16px 32px; background:#f3f4f6; border:1px solid #e5e7eb; border-radius:8px; font-size:28px; font-weight:700; letter-spacing:8px; color:#111827; font-family:'Courier New', monospace;">
+        {{ code }}
+    </div>
+</div>
+
+<p style="color:#6b7280; font-size:13px;">
+    验证码 <strong>{{ valid_minutes | default(10) }} 分钟</strong>内有效，请尽快使用。为保障安全，请勿将验证码告诉他人。
+</p>
+<p>若非您本人操作，请忽略此邮件；您的邮箱仍然安全。</p>
+{% endblock %}

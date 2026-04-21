@@ -1,0 +1,149 @@
+{# 用户列表 + 分页片段。独立为 partial，用于 HTMX 局部刷新。
+   整个 wrapper 有 id="users-table-wrapper"，search/分页/删除都 hx-target 到它，
+   hx-swap="outerHTML" 整块替换。 #}
+<div id="users-table-wrapper" class="space-y-4">
+
+    {% if request.query_params.get('error') %}
+    <div class="rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
+        {{ request.query_params.get('error') }}
+    </div>
+    {% endif %}
+
+    {# 批量操作表单：外层 form，提交时附带所有被勾选的 ids #}
+    <form method="post" action="/admin/users/bulk" x-data="bulkSelect()"
+          onsubmit="return confirm('确定对选中的条目执行该操作？');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="action" x-model="action">
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+        <div class="flex items-center justify-between px-4 py-2 border-b border-slate-100 bg-slate-50 text-sm">
+            <label class="inline-flex items-center gap-2 text-slate-600">
+                <input type="checkbox" @change="toggleAll($event)"
+                       class="rounded border-slate-300 text-brand-600 focus:ring-brand-500">
+                <span>全选 <span x-show="count" class="text-slate-400">(已选 <span x-text="count"></span> 条)</span></span>
+            </label>
+            <div class="space-x-2" x-show="count">
+                <button type="submit" @click="action='activate'"
+                    class="rounded-md border border-emerald-200 bg-emerald-50 text-emerald-700 px-3 py-1 hover:bg-emerald-100">批量启用</button>
+                <button type="submit" @click="action='disable'"
+                    class="rounded-md border border-slate-200 bg-slate-50 text-slate-700 px-3 py-1 hover:bg-slate-100">批量禁用</button>
+                <button type="submit" @click="action='lock'"
+                    class="rounded-md border border-amber-200 bg-amber-50 text-amber-700 px-3 py-1 hover:bg-amber-100">批量锁定</button>
+                <button type="submit" @click="action='delete'"
+                    class="rounded-md border border-red-200 bg-red-50 text-red-700 px-3 py-1 hover:bg-red-100">批量删除</button>
+            </div>
+        </div>
+        <table class="w-full text-sm">
+            <thead class="bg-slate-50 text-slate-600 text-left">
+                <tr>
+                    <th class="px-4 py-3 font-medium w-10"></th>
+                    <th class="px-4 py-3 font-medium">ID</th>
+                    <th class="px-4 py-3 font-medium">用户名</th>
+                    <th class="px-4 py-3 font-medium">姓名 / 昵称</th>
+                    <th class="px-4 py-3 font-medium">邮箱</th>
+                    <th class="px-4 py-3 font-medium">组织</th>
+                    <th class="px-4 py-3 font-medium">状态</th>
+                    <th class="px-4 py-3 font-medium">最近登录</th>
+                    <th class="px-4 py-3 font-medium text-right">操作</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for u in items %}
+                <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3">
+                        <input type="checkbox" name="ids" value="{{ u.id }}"
+                               class="row-check rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                               @change="onRowChange">
+                    </td>
+                    <td class="px-4 py-3 text-slate-500">{{ u.id }}</td>
+                    <td class="px-4 py-3 font-medium text-slate-900">{{ u.username }}</td>
+                    <td class="px-4 py-3 text-slate-700">
+                        {{ u.real_name or '—' }}
+                        {% if u.nickname %}<span class="text-slate-400"> / {{ u.nickname }}</span>{% endif %}
+                    </td>
+                    <td class="px-4 py-3 text-slate-700">{{ u.email or '—' }}</td>
+                    <td class="px-4 py-3 text-xs text-slate-600">
+                        {% if u.dept_id %}
+                            <div><span class="text-slate-400">部门:</span> {{ dept_names[u.dept_id] }}</div>
+                        {% endif %}
+                        {% if u.position_id %}
+                            <div><span class="text-slate-400">岗位:</span> {{ position_names[u.position_id] }}</div>
+                        {% endif %}
+                        {% if u.level_id %}
+                            <div><span class="text-slate-400">职级:</span> {{ level_names[u.level_id] }}</div>
+                        {% endif %}
+                        {% if not u.dept_id and not u.position_id and not u.level_id %}
+                            <span class="text-slate-400">—</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-3">
+                        {% if u.status == UserStatus.ACTIVE %}
+                            <span class="inline-flex px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-medium">启用</span>
+                        {% elif u.status == UserStatus.DISABLED %}
+                            <span class="inline-flex px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-medium">禁用</span>
+                        {% elif u.status == UserStatus.LOCKED %}
+                            <span class="inline-flex px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-xs font-medium">锁定</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-3 text-slate-500 text-xs">
+                        {% if u.last_login_at %}
+                            {{ u.last_login_at.strftime('%Y-%m-%d %H:%M') }}
+                        {% else %}
+                            —
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-3 text-right space-x-2">
+                        <a href="/admin/users/{{ u.id }}/roles"
+                            class="inline-block text-emerald-600 hover:text-emerald-800 font-medium">
+                            授权
+                        </a>
+                        <a href="/admin/users/{{ u.id }}/edit"
+                            class="inline-block text-brand-600 hover:text-brand-800 font-medium">
+                            编辑
+                        </a>
+                        {# HTMX 删除：hx-confirm 弹原生确认；成功时服务端返回新 table 片段替换 #}
+                        <button type="button"
+                            hx-post="/admin/users/{{ u.id }}/delete"
+                            hx-target="#users-table-wrapper"
+                            hx-swap="outerHTML"
+                            hx-confirm="确定删除用户 {{ u.username }} 吗？此操作可撤销（软删）"
+                            class="text-red-600 hover:text-red-800 font-medium">
+                            删除
+                        </button>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="9" class="px-4 py-10 text-center text-slate-400">
+                        暂无数据
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+    </form>
+
+    {# 分页：HTMX 链接 hx-get 局部刷新 #}
+    <div class="flex items-center justify-between text-sm text-slate-600">
+        <span>共 {{ total }} 条，第 {{ page }} / {{ total_pages }} 页</span>
+        <div class="flex items-center gap-2">
+            {% set base_qs %}?keyword={{ keyword }}{% if status_filter is not none %}&status_filter={{ status_filter.value }}{% endif %}{% if dept_id_filter %}&dept_id_filter={{ dept_id_filter }}{% endif %}{% endset %}
+            {% if page > 1 %}
+                <a hx-get="/admin/users{{ base_qs }}&page={{ page - 1 }}"
+                   hx-target="#users-table-wrapper" hx-swap="outerHTML"
+                   hx-push-url="true"
+                   class="rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50 cursor-pointer">上一页</a>
+            {% else %}
+                <span class="rounded-lg border border-slate-200 px-3 py-1.5 text-slate-300 cursor-not-allowed">上一页</span>
+            {% endif %}
+            {% if page < total_pages %}
+                <a hx-get="/admin/users{{ base_qs }}&page={{ page + 1 }}"
+                   hx-target="#users-table-wrapper" hx-swap="outerHTML"
+                   hx-push-url="true"
+                   class="rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50 cursor-pointer">下一页</a>
+            {% else %}
+                <span class="rounded-lg border border-slate-200 px-3 py-1.5 text-slate-300 cursor-not-allowed">下一页</span>
+            {% endif %}
+        </div>
+    </div>
+</div>

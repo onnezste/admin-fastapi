@@ -1,0 +1,142 @@
+{% extends "admin/_layout.html" %}
+
+{% block page_title %}会员管理{% endblock %}
+
+{% block content %}
+<div class="space-y-4">
+    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center justify-between gap-4 flex-wrap">
+        <form method="get" action="/admin/members" class="flex items-center gap-2 flex-wrap">
+            <input type="text" name="keyword" value="{{ keyword }}" placeholder="用户名 / 手机号 / 邮箱 / 昵称"
+                class="rounded-lg border border-slate-300 px-3 py-2 text-sm w-72
+                       focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <select name="status_filter" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                <option value="">全部状态</option>
+                <option value="1" {% if status_filter == MemberStatus.ACTIVE %}selected{% endif %}>启用</option>
+                <option value="0" {% if status_filter == MemberStatus.DISABLED %}selected{% endif %}>禁用</option>
+                <option value="2" {% if status_filter == MemberStatus.LOCKED %}selected{% endif %}>锁定</option>
+            </select>
+            <select name="level_id_filter" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                <option value="">全部等级</option>
+                {% for lvl in level_options %}
+                <option value="{{ lvl.id }}" {% if level_id_filter == lvl.id %}selected{% endif %}>{{ lvl.name }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="rounded-lg bg-slate-900 text-white px-4 py-2 text-sm font-medium hover:bg-slate-700">搜索</button>
+            {% if keyword or status_filter is not none or level_id_filter is not none %}
+            <a href="/admin/members" class="rounded-lg border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50">重置</a>
+            {% endif %}
+        </form>
+        <div class="flex items-center gap-2">
+            {% set export_qs %}?keyword={{ keyword }}{% if status_filter is not none %}&status_filter={{ status_filter.value }}{% endif %}{% if level_id_filter %}&level_id_filter={{ level_id_filter }}{% endif %}{% endset %}
+            <a href="/admin/members/import" class="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50">批量导入</a>
+            <a href="/admin/members/export{{ export_qs }}&fmt=csv" class="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50">导出 CSV</a>
+            <a href="/admin/members/export{{ export_qs }}&fmt=xlsx" class="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50">导出 Excel</a>
+            <a href="/admin/members/new" class="rounded-lg bg-brand-600 text-white px-4 py-2 text-sm font-semibold hover:bg-brand-700">+ 新建会员</a>
+        </div>
+    </div>
+
+    <form method="post" action="/admin/members/bulk" x-data="bulkSelect()"
+          onsubmit="return confirm('确定对选中的条目执行该操作？');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="action" x-model="action">
+    <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+        <div class="flex items-center justify-between px-4 py-2 border-b border-slate-100 bg-slate-50 text-sm">
+            <label class="inline-flex items-center gap-2 text-slate-600">
+                <input type="checkbox" @change="toggleAll($event)"
+                       class="rounded border-slate-300 text-brand-600 focus:ring-brand-500">
+                <span>全选 <span x-show="count" class="text-slate-400">(已选 <span x-text="count"></span> 条)</span></span>
+            </label>
+            <div class="space-x-2" x-show="count">
+                <button type="submit" @click="action='activate'"
+                    class="rounded-md border border-emerald-200 bg-emerald-50 text-emerald-700 px-3 py-1 hover:bg-emerald-100">批量启用</button>
+                <button type="submit" @click="action='disable'"
+                    class="rounded-md border border-slate-200 bg-slate-50 text-slate-700 px-3 py-1 hover:bg-slate-100">批量禁用</button>
+                <button type="submit" @click="action='lock'"
+                    class="rounded-md border border-amber-200 bg-amber-50 text-amber-700 px-3 py-1 hover:bg-amber-100">批量锁定</button>
+                <button type="submit" @click="action='delete'"
+                    class="rounded-md border border-red-200 bg-red-50 text-red-700 px-3 py-1 hover:bg-red-100">批量删除</button>
+            </div>
+        </div>
+        <table class="w-full text-sm">
+            <thead class="bg-slate-50 text-slate-600 text-left">
+                <tr>
+                    <th class="px-4 py-3 font-medium w-10"></th>
+                    <th class="px-4 py-3 font-medium">ID</th>
+                    <th class="px-4 py-3 font-medium">头像</th>
+                    <th class="px-4 py-3 font-medium">昵称 / 用户名</th>
+                    <th class="px-4 py-3 font-medium">手机号</th>
+                    <th class="px-4 py-3 font-medium">邮箱</th>
+                    <th class="px-4 py-3 font-medium">等级</th>
+                    <th class="px-4 py-3 font-medium">积分</th>
+                    <th class="px-4 py-3 font-medium">状态</th>
+                    <th class="px-4 py-3 font-medium">注册时间</th>
+                    <th class="px-4 py-3 font-medium text-right">操作</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for m in items %}
+                <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3">
+                        <input type="checkbox" name="ids" value="{{ m.id }}"
+                               class="row-check rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                               @change="onRowChange">
+                    </td>
+                    <td class="px-4 py-3 text-slate-500">{{ m.id }}</td>
+                    <td class="px-4 py-3">
+                        {% if m.avatar_url %}
+                        <img src="{{ m.avatar_url }}" alt="头像" class="w-8 h-8 rounded-full object-cover">
+                        {% else %}
+                        <div class="w-8 h-8 rounded-full bg-slate-200 text-slate-500 flex items-center justify-center text-xs font-semibold">
+                            {{ (m.nickname or m.username or m.mobile or '?')[:1] | upper }}
+                        </div>
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-3">
+                        <div class="font-medium text-slate-900">{{ m.nickname or m.username or '—' }}</div>
+                        {% if m.username and m.nickname and m.username != m.nickname %}
+                        <div class="text-xs text-slate-500 font-mono">@{{ m.username }}</div>
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-3 text-slate-600 font-mono">{{ m.mobile or '—' }}</td>
+                    <td class="px-4 py-3 text-slate-600">{{ m.email or '—' }}</td>
+                    <td class="px-4 py-3 text-slate-600">{{ level_names.get(m.level_id, '—') }}</td>
+                    <td class="px-4 py-3 text-slate-600">{{ m.points }}</td>
+                    <td class="px-4 py-3">
+                        {% if m.status == MemberStatus.ACTIVE %}
+                            <span class="inline-flex px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-medium">启用</span>
+                        {% elif m.status == MemberStatus.LOCKED %}
+                            <span class="inline-flex px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-xs font-medium">锁定</span>
+                        {% else %}
+                            <span class="inline-flex px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-medium">禁用</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-3 text-slate-500 text-xs">{{ m.registered_at.strftime('%Y-%m-%d') }}</td>
+                    <td class="px-4 py-3 text-right space-x-2">
+                        <a href="/admin/members/{{ m.id }}/edit" class="inline-block text-brand-600 hover:text-brand-800 font-medium">编辑</a>
+                        <form method="post" action="/admin/members/{{ m.id }}/delete" class="inline"
+                            onsubmit="return confirm('确定删除会员「{{ m.nickname or m.username or m.mobile }}」吗？');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <button type="submit" class="text-red-600 hover:text-red-800 font-medium">删除</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="11" class="px-4 py-10 text-center text-slate-400">暂无数据</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    </form>
+
+    <div class="flex items-center justify-between text-sm text-slate-600">
+        <span>共 {{ total }} 条，第 {{ page }} / {{ total_pages }} 页</span>
+        <div class="flex items-center gap-2">
+            {% set base_qs %}?keyword={{ keyword }}{% if status_filter is not none %}&status_filter={{ status_filter.value }}{% endif %}{% if level_id_filter %}&level_id_filter={{ level_id_filter }}{% endif %}{% endset %}
+            {% if page > 1 %}<a href="/admin/members{{ base_qs }}&page={{ page - 1 }}" class="rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50">上一页</a>
+            {% else %}<span class="rounded-lg border border-slate-200 px-3 py-1.5 text-slate-300 cursor-not-allowed">上一页</span>{% endif %}
+            {% if page < total_pages %}<a href="/admin/members{{ base_qs }}&page={{ page + 1 }}" class="rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50">下一页</a>
+            {% else %}<span class="rounded-lg border border-slate-200 px-3 py-1.5 text-slate-300 cursor-not-allowed">下一页</span>{% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
